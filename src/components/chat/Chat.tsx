@@ -40,7 +40,9 @@ export function Chat({ threadId, bot, onActivity }: { threadId: string; bot: Bot
   }, [live.length, reload]);
 
   const count = data?.messages.length ?? 0;
-  useEffect(() => bottom.current?.scrollIntoView({ behavior: "smooth" }), [count, activity]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: "smooth" });
+  }, [count, activity]);
 
   async function send(text: string) {
     setSending(true);
