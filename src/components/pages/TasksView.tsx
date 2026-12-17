@@ -26,7 +26,7 @@ export function TasksView() {
         {rows.map((t) => (
           <li key={t.id} className="rounded-xl border border-line bg-panel px-4 py-3">
             <div className="flex gap-3">
-              <input type="checkbox" className="mt-1 accent-indigo-600" checked={t.status === "done"} onChange={() => toggle(t)} />
+              <input type="checkbox" className="mt-1" checked={t.status === "done"} onChange={() => toggle(t)} />
               <div className="min-w-0">
                 <p className={`text-sm font-medium ${t.status === "done" ? "line-through text-muted" : ""}`}>{t.title}</p>
                 {t.detail && <p className="mt-1 text-xs text-muted whitespace-pre-wrap line-clamp-4">{t.detail}</p>}

@@ -32,7 +32,7 @@ export default function Marketplace() {
                       ))}
                       {t.checkin_minutes && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-accent">takes initiative</span>}
                     </div>
-                    <Link href={`/hire?template=${t.id}`} className="mt-4 self-start rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">
+                    <Link href={`/hire?template=${t.id}`} className="mt-4 self-start rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-canvas hover:brightness-110">
                       Hire
                     </Link>
                   </div>
@@ -47,7 +47,7 @@ export default function Marketplace() {
               <p className="text-sm text-muted">Tell the Bot Builder what you need, like you&apos;d brief a recruiter.</p>
             </div>
             <div className="ml-auto flex gap-2">
-              <Link href="/bots/builder" className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">
+              <Link href="/bots/builder" className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-canvas hover:brightness-110">
                 Describe it in chat
               </Link>
               <Link href="/hire" className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-canvas">

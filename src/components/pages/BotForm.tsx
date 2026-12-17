@@ -101,7 +101,7 @@ export function BotForm({ bot, onSaved }: { bot?: Bot; onSaved?: (b: Bot) => voi
         <div className="space-y-2">
           {OPTIONAL_TOOLS.map((t) => (
             <label key={t.id} className="flex items-start gap-2.5 rounded-lg border border-line bg-panel px-3 py-2 text-sm cursor-pointer">
-              <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={f.tools.includes(t.id)} onChange={() => toggle("tools", t.id)} />
+              <input type="checkbox" className="mt-0.5" checked={f.tools.includes(t.id)} onChange={() => toggle("tools", t.id)} />
               <span>
                 <span className="font-medium">{t.label}</span>
                 <span className="block text-xs text-muted">{t.help}</span>
@@ -120,7 +120,7 @@ export function BotForm({ bot, onSaved }: { bot?: Bot; onSaved?: (b: Bot) => voi
           <div className="space-y-2">
             {accounts.map((a) => (
               <label key={a.name} className="flex items-center gap-2.5 rounded-lg border border-line bg-panel px-3 py-2 text-sm cursor-pointer">
-                <input type="checkbox" className="accent-indigo-500" checked={f.connections.includes(a.name)} onChange={() => toggle("connections", a.name)} />
+                <input type="checkbox" checked={f.connections.includes(a.name)} onChange={() => toggle("connections", a.name)} />
                 <span className="font-medium">{a.label}</span>
                 <span className="text-xs text-muted">{a.service} · {a.name}</span>
               </label>
@@ -137,7 +137,7 @@ export function BotForm({ bot, onSaved }: { bot?: Bot; onSaved?: (b: Bot) => voi
             const on = usable && f.approval.includes(t);
             return (
             <label key={t} title={usable ? "" : "Enable this tool first"}
-              className={`rounded-full border px-3 py-1 text-sm ${!usable ? "cursor-not-allowed border-line bg-panel text-muted/50 line-through" : on ? "cursor-pointer border-amber-300 bg-warn-soft text-warn" : "cursor-pointer border-line bg-panel text-muted"}`}>
+              className={`rounded-full border px-3 py-1 text-sm ${!usable ? "cursor-not-allowed border-line bg-panel text-muted/50 line-through" : on ? "cursor-pointer border-warn/40 bg-warn-soft text-warn" : "cursor-pointer border-line bg-panel text-muted"}`}>
               <input type="checkbox" className="sr-only" disabled={!usable} checked={on} onChange={() => toggle("approval", t)} />
               {toolLabel[t] ?? (t.endsWith(".*") ? `Any ${t.slice(0, -2)} action` : t)}
             </label>
