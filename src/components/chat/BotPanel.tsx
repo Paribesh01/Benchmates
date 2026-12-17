@@ -2,18 +2,18 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, refreshAll, timeAgo } from "@/lib/client";
+import { describeWhen, formatAt, shortAt } from "@/lib/when";
 import { BotForm } from "../pages/BotForm";
 import type { BotDetail } from "../pages/BotView";
-import { fmtMinutes } from "../pages/HomeView";
-import { Button, toolLabel } from "../ui";
+import { Button } from "../ui";
 
-type Tab = "memory" | "tasks" | "settings";
+type Tab = "memory" | "tasks" | "routines" | "settings";
 
 export function BotPanel({ detail, reload }: { detail: BotDetail; reload: () => void }) {
   const [tab, setTab] = useState<Tab>("memory");
   const [teach, setTeach] = useState("");
   const router = useRouter();
-  const { bot, memories, tasks } = detail;
+  const { bot, memories, tasks, schedules } = detail;
   const open = tasks.filter((t) => t.status === "open");
 
   async function addMemory(e: React.FormEvent) {
@@ -32,8 +32,14 @@ export function BotPanel({ detail, reload }: { detail: BotDetail; reload: () => 
     reload();
     refreshAll();
   }
+  async function cancel(id: string, title: string) {
+    if (!confirm(`Stop "${title}"?`)) return;
+    await api(`/api/schedules/${id}`, { method: "DELETE" });
+    reload();
+    refreshAll();
+  }
   async function fire() {
-    if (!confirm(`Remove ${bot.name}? Its conversations, memory and tasks are deleted.`)) return;
+    if (!confirm(`Remove ${bot.name}? Its chat, memory, tasks and routines are deleted.`)) return;
     await api(`/api/bots/${bot.slug}`, { method: "DELETE" });
     refreshAll();
     router.push("/");
@@ -41,7 +47,7 @@ export function BotPanel({ detail, reload }: { detail: BotDetail; reload: () => 
 
   const tabBtn = (t: Tab, label: string) => (
     <button onClick={() => setTab(t)}
-      className={`flex-1 h-8 rounded-lg text-[13px] ${tab === t ? "bg-hover text-ink font-medium" : "text-muted hover:text-ink"}`}>
+      className={`flex-1 h-8 rounded-lg text-[12.5px] ${tab === t ? "bg-hover text-ink font-medium" : "text-muted hover:text-ink"}`}>
       {label}
     </button>
   );
@@ -49,14 +55,15 @@ export function BotPanel({ detail, reload }: { detail: BotDetail; reload: () => 
   return (
     <aside aria-label={`${bot.name} details`} className="w-78 shrink-0 border-l border-[#1c1f26] bg-side flex flex-col min-h-0">
       <div className="px-[18px] pt-5 grid grid-cols-2 gap-2">
-        <Stat label="Conversations" value={detail.threads.length} />
         <Stat label="Memories" value={memories.length} />
         <Stat label="Open tasks" value={open.length} />
-        <Stat label="Initiative" value={bot.checkin_minutes ? `Every ${fmtMinutes(bot.checkin_minutes)}` : "Off"} />
+        <Stat label="Routines" value={schedules.length} />
+        <Stat label="Next up" value={schedules[0] ? shortAt(schedules[0].next_at!, schedules[0].timezone) : "–"} />
       </div>
       <div className="mx-[18px] mt-5 flex gap-1 rounded-[10px] border border-line bg-panel p-1">
         {tabBtn("memory", "Memory")}
         {tabBtn("tasks", "Tasks")}
+        {tabBtn("routines", "Routines")}
         {tabBtn("settings", "Settings")}
       </div>
       <div className="flex-1 overflow-y-auto px-[18px] py-4">
@@ -100,15 +107,27 @@ export function BotPanel({ detail, reload }: { detail: BotDetail; reload: () => 
           </ul>
         )}
 
+        {tab === "routines" && (
+          <ul className="space-y-2">
+            {schedules.length === 0 && <p className="text-sm text-muted">Nothing scheduled. Ask in the chat, like &ldquo;every morning at 9, send me a summary of AI news&rdquo;.</p>}
+            {schedules.map((s) => (
+              <li key={s.id} className="rounded-[10px] border border-line bg-panel px-3 py-2.5 text-[13px]">
+                <div className="flex items-baseline gap-2">
+                  <p className="flex-1 min-w-0 font-medium">{s.title}</p>
+                  <button onClick={() => cancel(s.id, s.title)} aria-label={`Stop ${s.title}`} className="text-[11px] text-muted hover:text-bad">Stop</button>
+                </div>
+                <p className="mt-0.5 text-xs text-accent">{describeWhen(s.spec, s.timezone)}</p>
+                <p className="mt-1.5 text-xs text-muted">{s.instruction}</p>
+                {s.spec.repeat !== "once" && <p className="mt-1.5 text-[11px] text-muted">Next: {formatAt(s.next_at!, s.timezone)}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+
         {tab === "settings" && (
           <div className="space-y-5">
-            <div className="rounded-[10px] border border-line bg-panel p-3 text-xs text-muted space-y-1">
-              <p><strong className="text-ink">Model:</strong> {bot.provider} / {bot.model}</p>
-              <p><strong className="text-ink">Tools:</strong> {[...bot.tools].map((t) => toolLabel[t] ?? t).join(", ") || "teammate tools only"}</p>
-              <p><strong className="text-ink">Asks first before:</strong> {bot.approval.map((t) => toolLabel[t] ?? t).join(", ") || "nothing"}</p>
-              <p><strong className="text-ink">Initiative:</strong> {bot.checkin_minutes ? `checks in every ${fmtMinutes(bot.checkin_minutes)}` : "off"}</p>
-            </div>
-            <BotForm key={bot.slug + bot.checkin_gen + bot.job.length} bot={bot} onSaved={() => reload()} />
+            <p className="text-xs text-muted">You can change its job and routines by just telling {bot.name} in the chat.</p>
+            <BotForm key={JSON.stringify(bot)} bot={bot} onSaved={() => { reload(); refreshAll(); }} />
             <div className="border-t border-line pt-4">
               <Button variant="danger" onClick={fire}>Remove {bot.name}</Button>
             </div>

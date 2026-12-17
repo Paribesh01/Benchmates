@@ -5,7 +5,7 @@ import { refreshAll, timeAgo, useApi } from "@/lib/client";
 import { ApprovalCard } from "../chat/ApprovalCard";
 import { Empty, ErrorNote, PageHeader } from "../ui";
 
-interface Row { id: string; tool: string; args: unknown; createdAt: string; botSlug: string; threadId: string | null }
+interface Row { id: string; tool: string; args: unknown; createdAt: string; botSlug: string }
 
 export function ApprovalsView() {
   const { data, error, reload } = useApi<Row[]>("/api/approvals", 5000);
@@ -25,9 +25,7 @@ export function ApprovalsView() {
               <ApprovalCard key={a.id} a={a} onDecided={() => { reload(); refreshAll(); }}>
                 <p className="mt-1 text-xs text-muted">
                   {b ? `${b.emoji} ${b.name}` : a.botSlug} · {timeAgo(a.createdAt)}
-                  {a.threadId && (
-                    <> · <Link className="underline" href={`/bots/${a.botSlug}/${a.threadId}`}>open conversation</Link></>
-                  )}
+                  {" "}· <Link className="underline" href={`/bots/${a.botSlug}`}>open chat</Link>
                 </p>
               </ApprovalCard>
             );

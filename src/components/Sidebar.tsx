@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { Bot } from "@/lib/catalog";
+import type { Bot, Schedule } from "@/lib/catalog";
 import { useApi } from "@/lib/client";
-import { fmtMinutes } from "./pages/HomeView";
+import { describeWhen } from "@/lib/when";
 import { Avatar } from "./ui";
 
-type BotRow = Bot & { open_tasks: number; working: number };
+type BotRow = Bot & { open_tasks: number; working: number; unread: number };
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className="flex flex-col gap-1">
@@ -29,7 +29,8 @@ export function Sidebar() {
   const { data: approvals } = useApi<Array<{ botSlug: string }>>("/api/approvals", 5000);
   const pending = approvals?.length ?? 0;
   const waiting = (slug: string) => approvals?.filter((a) => a.botSlug === slug).length ?? 0;
-  const routines = bots?.filter((b) => b.checkin_minutes) ?? [];
+  const { data: routines } = useApi<Schedule[]>("/api/schedules", 15000);
+  const nameOf = (slug: string) => bots?.find((b) => b.slug === slug)?.name ?? slug;
 
   const row = (href: string, active: boolean, children: React.ReactNode) => (
     <Link key={href} href={href} aria-current={active ? "page" : undefined}
@@ -58,33 +59,17 @@ export function Sidebar() {
           </span>
           <span className="font-display text-lg font-semibold tracking-tight">Cadre</span>
         </Link>
-        <Link href="/bots/builder" aria-label="New bot" title="Create a Bot by chatting"
+        <Link href="/new" aria-label="New bot" title="New bot"
           className="size-8 rounded-lg border border-line-2 bg-raised grid place-items-center hover:bg-hover">
           <Icon d="M12 5v14M5 12h14" />
         </Link>
       </div>
 
-      <Section title="Primary">
-        {row("/bots/builder", path?.startsWith("/bots/builder") ?? false, (
-          <>
-            <span className="size-8 rounded-[10px] bg-accent grid place-items-center shrink-0">
-              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
-                <path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L1.9 9.2l7.1-.6z" fill="#0a0b0e" />
-              </svg>
-            </span>
-            <span className="flex flex-col min-w-0">
-              <span className="font-medium">Bot Builder</span>
-              <span className="text-xs text-muted">Hire a teammate by chatting</span>
-            </span>
-          </>
-        ))}
-      </Section>
-
       <Section title="Bots">
         {error && <p className="px-2 text-xs text-bad">{error}</p>}
         {bots?.map((b) => {
           const w = waiting(b.slug);
-          return row(`/bots/${b.slug}`, path?.startsWith(`/bots/${b.slug}`) ?? false, (
+          return row(`/bots/${b.slug}`, path === `/bots/${b.slug}`, (
             <>
               <Avatar slug={b.slug} emoji={b.emoji} />
               <span className="flex flex-col flex-1 min-w-0">
@@ -95,6 +80,8 @@ export function Sidebar() {
                 <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-pink text-canvas text-[11px] font-semibold grid place-items-center" title={`${w} waiting for approval`}>{w}</span>
               ) : b.working > 0 ? (
                 <span className="dot-pulse size-2 rounded-full bg-warn" title="Working" />
+              ) : b.unread > 0 && path !== `/bots/${b.slug}` ? (
+                <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-accent text-canvas text-[11px] font-semibold grid place-items-center" title={`${b.unread} new`}>{b.unread}</span>
               ) : (
                 <span className="size-2 rounded-full bg-ok" title="Idle" />
               )}
@@ -102,8 +89,8 @@ export function Sidebar() {
           ));
         })}
         {bots?.length === 0 && (
-          <Link href="/bots/builder" className="mx-1 rounded-[10px] border border-dashed border-line-2 px-3 py-3 text-xs text-muted hover:text-ink">
-            No Bots yet. Describe your first one →
+          <Link href="/new" className="mx-1 rounded-[10px] border border-dashed border-line-2 px-3 py-3 text-xs text-muted hover:text-ink">
+            No bots yet. Create your first one →
           </Link>
         )}
       </Section>
@@ -117,17 +104,17 @@ export function Sidebar() {
         {nav("/connections", "Connections", "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1")}
       </Section>
 
-      {routines.length > 0 && (
+      {routines && routines.length > 0 && (
         <Section title="Routines">
-          {routines.map((b) => row(`/bots/${b.slug}#routine`, false, (
-            <>
+          {routines.map((s) => (
+            <Link key={s.id} href={`/bots/${s.bot_slug}`} title={s.instruction} className="flex items-center gap-2.5 rounded-[10px] p-2 text-ink transition-colors hover:bg-side-2/60">
               <span className="w-8 grid place-items-center text-muted"><Icon d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" /></span>
               <span className="flex flex-col min-w-0">
-                <span className="text-side-ink truncate">{b.name} check-in</span>
-                <span className="text-xs text-muted">Every {fmtMinutes(b.checkin_minutes!)}</span>
+                <span className="text-side-ink truncate">{s.title}</span>
+                <span className="text-xs text-muted truncate">{nameOf(s.bot_slug)} · {describeWhen(s.spec, s.timezone)}</span>
               </span>
-            </>
-          )))}
+            </Link>
+          ))}
         </Section>
       )}
 

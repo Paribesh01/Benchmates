@@ -19,12 +19,12 @@ export function HomeView() {
           <section>
             <h2 className="font-display text-3xl font-semibold tracking-tight">AI teammates that get work done.</h2>
             <p className="mt-2 text-muted max-w-2xl">
-              Each Bot has its own job, remembers what your team teaches it, keeps a task list, hands work to other
-              Bots, and checks in on its own. Anything risky waits for your yes.
+              Give a bot a name and tell it what you need. It remembers, runs routines on schedule, hands work to other
+              bots, and asks before anything risky.
             </p>
             <div className="mt-5 flex gap-2">
-              <Link href="/bots/builder" className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-canvas hover:brightness-110">
-                ✨ Create a Bot by chatting
+              <Link href="/new" className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-canvas hover:brightness-110">
+                + New bot
               </Link>
               <Link href="/marketplace" className="rounded-lg border border-line bg-panel px-4 py-2 text-sm font-medium hover:bg-canvas">
                 Browse Bots
@@ -60,7 +60,6 @@ export function HomeView() {
                     <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted whitespace-nowrap">
                       <span>{b.open_tasks} open tasks</span>
                       <span>{b.memories} memories</span>
-                      {b.checkin_minutes && <span>every {fmtMinutes(b.checkin_minutes)}</span>}
                     </div>
                   </Link>
                 ))}
@@ -68,7 +67,7 @@ export function HomeView() {
             ) : bots ? (
               <div className="grid sm:grid-cols-3 gap-3">
                 {TEMPLATES.slice(0, 3).map((t) => (
-                  <Link key={t.id} href={`/hire?template=${t.id}`} className="rounded-xl border border-dashed border-line bg-panel p-4 hover:border-accent/50">
+                  <Link key={t.id} href={`/new?template=${t.id}`} className="rounded-xl border border-dashed border-line bg-panel p-4 hover:border-accent/50">
                     <span className="text-2xl">{t.emoji}</span>
                     <p className="mt-2 font-medium">Hire {t.name}</p>
                     <p className="mt-1 text-xs text-muted">{t.blurb}</p>
@@ -81,11 +80,4 @@ export function HomeView() {
       </div>
     </>
   );
-}
-
-export function fmtMinutes(m: number): string {
-  if (m % 10080 === 0) return m === 10080 ? "week" : `${m / 10080}w`;
-  if (m % 1440 === 0) return `${m / 1440}d`;
-  if (m % 60 === 0) return `${m / 60}h`;
-  return `${m}m`;
 }

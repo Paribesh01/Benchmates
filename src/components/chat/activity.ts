@@ -12,6 +12,8 @@ function labelFor(name: string): { label: string; highlight?: boolean } | null {
     const tool = name.slice(5);
     if (tool === "save_memory") return { label: "Saved to memory", highlight: true };
     if (tool === "create_task") return { label: "Added a task", highlight: true };
+    if (tool === "schedule_task") return { label: "Updated my schedule", highlight: true };
+    if (tool === "update_profile") return { label: "Updated my job", highlight: true };
     return { label: toolLabel[tool] ?? tool };
   }
   return null; // internal steps (load-agent, resolve-tools, approvals)

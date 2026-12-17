@@ -53,6 +53,11 @@ export const toolLabel: Record<string, string> = {
   list_tasks: "List tasks",
   update_task: "Update task",
   ask_bot: "Ask a teammate Bot",
+  schedule_task: "Schedule",
+  cancel_schedule: "Cancel a schedule",
+  update_profile: "Update job",
+  use_account: "Use a connected account",
+  read_page: "Read a web page",
 };
 
 /** A stable color per Bot, like the design's colored tiles. */
