@@ -2,7 +2,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { GATEABLE_TOOLS, MODELS, OPTIONAL_TOOLS, TEMPLATES, type Bot, type Provider } from "@/lib/catalog";
-import { api, refreshAll } from "@/lib/client";
+import { api, refreshAll, useApi } from "@/lib/client";
 import { Button, ErrorNote, toolLabel } from "../ui";
 
 const CHECKINS = [
@@ -31,6 +31,13 @@ export function BotForm({ bot, onSaved }: { bot?: Bot; onSaved?: (b: Bot) => voi
   const [f, setF] = useState({ ...init, checkin: init.checkin_minutes ? String(init.checkin_minutes) : "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { data: config } = useApi<{ providers: Provider[] }>("/api/config");
+  const configured = config?.providers ?? [];
+  const [providerTouched, setProviderTouched] = useState(false);
+  // New Bots start on a provider that actually has a key, until the user picks one.
+  const auto = !bot && !providerTouched && configured.length && !configured.includes(f.provider) ? configured[0]! : null;
+  const provider = auto ?? f.provider;
+  const model = auto ? MODELS[auto][0]! : f.model;
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   const toggle = (k: "tools" | "approval", id: string) =>
     set(k, f[k].includes(id) ? f[k].filter((x) => x !== id) : [...f[k], id]);
@@ -40,7 +47,7 @@ export function BotForm({ bot, onSaved }: { bot?: Bot; onSaved?: (b: Bot) => voi
     setBusy(true);
     setError(null);
     try {
-      const body = { ...f, template: tpl?.id, checkin_minutes: f.checkin ? Number(f.checkin) : null };
+      const body = { ...f, provider, model, template: tpl?.id, checkin_minutes: f.checkin ? Number(f.checkin) : null };
       const saved = bot
         ? await api<Bot>(`/api/bots/${bot.slug}`, { method: "PATCH", json: body })
         : await api<Bot>("/api/bots", { method: "POST", json: body });
@@ -122,18 +129,26 @@ export function BotForm({ bot, onSaved }: { bot?: Bot; onSaved?: (b: Bot) => voi
         <div>
           <label className={label}>Model</label>
           <div className="flex gap-2">
-            <select className={`${input} w-36`} value={f.provider} onChange={(e) => {
+            <select className={`${input} w-36`} value={provider} onChange={(e) => {
               const p = e.target.value as Provider;
+              setProviderTouched(true);
               setF((s) => ({ ...s, provider: p, model: MODELS[p][0]! }));
             }}>
-              {Object.keys(MODELS).map((p) => <option key={p}>{p}</option>)}
+              {(Object.keys(MODELS) as Provider[]).map((p) => (
+                <option key={p} value={p}>{p}{config && !configured.includes(p) ? " (no key)" : ""}</option>
+              ))}
             </select>
-            <input className={input} list="models" value={f.model} onChange={(e) => set("model", e.target.value)} />
-            <datalist id="models">{MODELS[f.provider].map((m) => <option key={m} value={m} />)}</datalist>
+            <input className={input} list="models" value={model} onChange={(e) => { setProviderTouched(true); setF((s) => ({ ...s, provider, model: e.target.value })); }} />
+            <datalist id="models">{MODELS[provider].map((m) => <option key={m} value={m} />)}</datalist>
           </div>
         </div>
       </div>
 
+      {config && !configured.includes(provider) && (
+        <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
+          No key for <strong>{provider}</strong> in .env, so this Bot can&apos;t reply until you add one and restart the worker.
+        </p>
+      )}
       <ErrorNote error={error} />
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>{busy ? "Saving…" : bot ? "Save changes" : "Hire Bot"}</Button>
