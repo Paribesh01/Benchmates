@@ -1,30 +1,32 @@
 # Bot HQ: AI teammates on AgentOS
 
-A self-hosted "AI teammates" app in the spirit of Grok Bot. You hire Bots from a marketplace or build your own, give each one a job, and work with them in threads. Each Bot:
+A self-hosted "AI teammates" app in the spirit of Grok Bot. Press **+**, give a bot a name and a description, and shape the rest by chatting. One bot is one ongoing chat, like a direct message with a colleague. Each bot:
 
-- **remembers** what the team teaches it (long-term memory you can view, add to and edit),
+- **remembers** its job, your preferences and what you teach it,
+- **runs routines and reminders** you ask for in the chat ("every morning at 9, send me a summary of AI news"), and posts the result in the same chat,
 - **keeps a task list** of the follow-ups it owns,
-- **hands work to other Bots** (`ask_bot`), and the handoff shows up in the conversation,
-- **takes initiative** with an optional check-in schedule (hourly, every 4h, daily),
-- **asks before risky actions**: you choose which tools need a yes (send email, HTTP calls, ...), and approve, edit or reject them inline or in the Approvals inbox,
-- **works from Slack** too (optional adapter).
+- **hands work to other bots**; the hand-off shows up in both chats,
+- **uses your connected accounts** (GitHub, Notion, any MCP server) once you say yes,
+- **asks before risky actions** such as sending email; approve, edit or reject in the chat or in the Approvals inbox,
+- **works from Slack** too (optional adapter, not tested yet).
 
-Everything a Bot does runs on [AgentOS](https://github.com/Paribesh01/AgentOS) through `@paribeshn/agentos` and `@paribeshn/agentos-worker`. Every LLM call and tool call is a durable step, so a run survives worker crashes and an approval can wait for days without holding a process. The AgentOS dashboard (http://localhost:3100) shows every step and its cost.
+Everything a bot does runs on [AgentOS](https://github.com/Paribesh01/AgentOS) through `@paribeshn/agentos` and `@paribeshn/agentos-worker`. Every LLM call and tool call is a durable step, so a run survives worker crashes and an approval can wait for days without holding a process. The AgentOS dashboard (http://localhost:3100) shows every step and its cost.
 
 ## How it maps onto AgentOS
 
 | Bot HQ concept | AgentOS piece |
 | --- | --- |
 | A Bot | An agent `bot-<slug>` on queue `bots` (`defineAgent`, upserted before each run; changing a Bot creates a new version) |
-| Memory, tasks, handoff | Custom tools `save_memory`, `search_memory`, `create_task`, `list_tasks`, `update_task`, `ask_bot` (`defineTool`, in `src/agentos/tools.ts`) |
+| Memory, tasks, handoff, routines, own profile, reading pages | Custom tools in `src/agentos/tools.ts` (`defineTool`) |
 | Web search, HTTP, email | Built-in tools `web_search`, `http_request`, `send_email` |
 | "Ask me first before…" | `approval.require` on the agent; decided through `client.approvals.decide` |
-| Takes initiative | Durable workflow `bot-checkin` (`defineWorkflow` + `ctx.sleep`), which starts one check-in and then schedules the next |
+| Routines and reminders | Durable workflow `bot-schedule` (`defineWorkflow` + `ctx.sleep`): sleeps until the time, starts the bot, then parks the next run |
+| Connected accounts | MCP servers registered in AgentOS; `use_account` always needs your approval |
 | Live "Thinking… / Saved to memory" timeline | `client.runs.stream(runId)`, proxied to the browser as SSE |
 
-AgentOS only passes `input.prompt` to the model, so the app builds each prompt from the Bot's memory, its open tasks, the team roster and the thread transcript (`src/agentos/runner.ts`). The tools find out which Bot is calling from the run's own input (`botSlug`), not from model-chosen arguments.
+AgentOS only passes `input.prompt` to the model, so the app builds each prompt from the Bot's memory, its open tasks, its schedules, the team roster and the recent chat (`src/agentos/runner.ts`). The tools find out which Bot is calling from the run's own input (`botSlug`), not from model-chosen arguments.
 
-App data (Bots, threads, messages, memories, tasks) is stored in the `bothq` schema of the same Postgres database that AgentOS uses. The schema is created automatically on first use.
+App data (bots, chats, memories, tasks, schedules) is stored in the `bothq` schema of the same Postgres database that AgentOS uses. The schema is created automatically on first use.
 
 ```
 src/
@@ -32,7 +34,8 @@ src/
     client.ts     AgentOS client + queue name
     tools.ts      teammate tools (run in the worker)
     runner.ts     Bot -> agent definition, prompt building, start runs, reconcile messages
-    workflows.ts  check-in loop (durable workflow)
+    workflows.ts  routines and reminders (durable workflow)
+    patience.ts   waits out the LLM provider's rate limits
     worker.ts     startWorker({ queues: ["bots"], tools, workflows })
   app/            Next.js pages + API routes
   components/     UI (sidebar, chat, approvals, tasks, Bot settings)
@@ -53,7 +56,7 @@ src/
    npm run worker   # runs the Bots (keep it running; 2+ copies in production)
    npm run dev      # the app on http://localhost:3000
    ```
-4. Open http://localhost:3000, go to **Marketplace**, hire a Bot and give it work.
+4. Open http://localhost:3000, press **+**, and start chatting. The Marketplace has ready-made bots.
 
 ### Slack (optional)
 
@@ -63,7 +66,7 @@ Create a Slack app with Socket Mode on. It needs the bot scopes `app_mentions:re
 npm run slack
 ```
 
-Mention the app with an optional Bot slug, for example `@Bot HQ sales-outbound: research Acme`. Without a slug, `SLACK_DEFAULT_BOT` answers. Each Slack thread keeps its context. If a Bot needs an approval, it posts a link back to Bot HQ.
+Mention the app with an optional Bot slug, for example `@Bot HQ sales-outbound: research Acme`. Without a slug, `SLACK_DEFAULT_BOT` answers. A Slack thread stays with its bot, and the messages land in that bot's one chat. If a Bot needs an approval, it posts a link back to Bot HQ.
 
 ## Troubleshooting
 
@@ -72,10 +75,12 @@ Mention the app with an optional Bot slug, for example `@Bot HQ sales-outbound: 
 | Reply stays at "working…" | `npm run worker` isn't running (runs on queue `bots` wait for it) |
 | `LLM provider "anthropic" is not configured` | No model key in `.env` for the worker |
 | `connect ECONNREFUSED ...:5544` | AgentOS isn't up, or it was started without `docker-compose.expose.yml` |
-| Web search errors | `TAVILY_API_KEY` is missing in `.env` |
+| A bot says web search or email isn't set up | `TAVILY_API_KEY`, or `RESEND_API_KEY` + `EMAIL_FROM`, is missing in `.env`. It can still read web pages. |
+| Replies take up to a minute | The LLM plan's tokens-per-minute limit (8,000 on Groq's free tier). The worker waits and continues. |
 
 ## Not built (compared with Grok Bot)
 
+- **Gmail and Google Calendar.** Needs a Google OAuth client; planned next.
 - **A cloud computer per Bot / "teach a task by showing it".** This needs a browser-automation sandbox. The natural next step is an MCP server (for example Playwright MCP) registered in the AgentOS dashboard and added to a Bot as `mcp("playwright")`.
 - **Joining meetings** (Meet/Zoom/Teams).
 - **Microsoft Teams**: only Slack is wired up. A Teams adapter would follow `src/slack/app.ts`.
