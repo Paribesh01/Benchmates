@@ -6,7 +6,7 @@ A self-hosted "AI teammates" app in the spirit of Grok Bot. Press **+**, give a 
 - **runs routines and reminders** you ask for in the chat ("every morning at 9, send me a summary of AI news"), and posts the result in the same chat,
 - **keeps a task list** of the follow-ups it owns,
 - **hands work to other bots**; the hand-off shows up in both chats,
-- **uses your connected accounts** (GitHub, Notion, any MCP server) once you say yes,
+- **connects your apps right in the chat**: ask for Gmail, Google Calendar, GitHub, Notion or any MCP server and a card with a Connect button appears; the bot then carries on with what you asked,
 - **asks before risky actions** such as sending email; approve, edit or reject in the chat or in the Approvals inbox,
 - **works from Slack** too (optional adapter, not tested yet).
 
@@ -21,7 +21,7 @@ Everything a bot does runs on [AgentOS](https://github.com/Paribesh01/AgentOS) t
 | Web search, HTTP, email | Built-in tools `web_search`, `http_request`, `send_email` |
 | "Ask me first before…" | `approval.require` on the agent; decided through `client.approvals.decide` |
 | Routines and reminders | Durable workflow `bot-schedule` (`defineWorkflow` + `ctx.sleep`): sleeps until the time, starts the bot, then parks the next run |
-| Connected accounts | MCP servers registered in AgentOS; `use_account` always needs your approval |
+| Connected accounts | MCP servers registered in AgentOS, plus Gmail and Calendar tools in `src/agentos/googleTools.ts`; `use_account` always needs your approval |
 | Live "Thinking… / Saved to memory" timeline | `client.runs.stream(runId)`, proxied to the browser as SSE |
 
 AgentOS only passes `input.prompt` to the model, so the app builds each prompt from the Bot's memory, its open tasks, its schedules, the team roster and the recent chat (`src/agentos/runner.ts`). The tools find out which Bot is calling from the run's own input (`botSlug`), not from model-chosen arguments.
@@ -58,6 +58,16 @@ src/
    ```
 4. Open http://localhost:3000, press **+**, and start chatting. The Marketplace has ready-made bots.
 
+### Gmail and Google Calendar (optional)
+
+The Connect card walks you through this once. You can also put the client in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+1. In a Google Cloud project, turn on the Gmail API and the Google Calendar API.
+2. Fill in the OAuth consent screen and add yourself as a test user.
+3. Create an OAuth client of type "Web application" with the redirect URI `http://localhost:3000/api/connections/google/callback` (it follows `APP_URL`).
+
+While the consent screen is in "Testing", Google ends access after 7 days; the bot then shows the Connect card again. Tokens are stored encrypted with `BOTHQ_SECRET`. Sending mail and changing events ask for your approval unless you turn that off in the bot's Settings. After a bot has read mail or calendar, it can't open web pages in the same reply, so a malicious mail can't make it leak what it read.
+
 ### Slack (optional)
 
 Create a Slack app with Socket Mode on. It needs the bot scopes `app_mentions:read`, `chat:write` and `im:history`, plus the events `app_mention` and `message.im`. Put `SLACK_BOT_TOKEN` (xoxb-…) and `SLACK_APP_TOKEN` (xapp-…) in `.env`, then:
@@ -80,7 +90,6 @@ Mention the app with an optional Bot slug, for example `@Bot HQ sales-outbound: 
 
 ## Not built (compared with Grok Bot)
 
-- **Gmail and Google Calendar.** Needs a Google OAuth client; planned next.
 - **A cloud computer per Bot / "teach a task by showing it".** This needs a browser-automation sandbox. The natural next step is an MCP server (for example Playwright MCP) registered in the AgentOS dashboard and added to a Bot as `mcp("playwright")`.
 - **Joining meetings** (Meet/Zoom/Teams).
 - **Microsoft Teams**: only Slack is wired up. A Teams adapter would follow `src/slack/app.ts`.
