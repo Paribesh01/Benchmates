@@ -1,7 +1,7 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { GATEABLE_TOOLS, MODELS, OPTIONAL_TOOLS, TEMPLATES, type Bot, type Provider } from "@/lib/catalog";
+import { gateable, GATEABLE_TOOLS, MODELS, OPTIONAL_TOOLS, TEMPLATES, type Bot, type Provider } from "@/lib/catalog";
 import { api, refreshAll, useApi } from "@/lib/client";
 import { Button, ErrorNote, toolLabel } from "../ui";
 
@@ -110,12 +110,17 @@ export function BotForm({ bot, onSaved }: { bot?: Bot; onSaved?: (b: Bot) => voi
       <fieldset>
         <legend className={label}>Ask me first before…</legend>
         <div className="flex flex-wrap gap-2">
-          {GATEABLE_TOOLS.map((t) => (
-            <label key={t} className={`cursor-pointer rounded-full border px-3 py-1 text-sm ${f.approval.includes(t) ? "border-amber-300 bg-warn-soft text-warn" : "border-line bg-panel text-muted"}`}>
-              <input type="checkbox" className="sr-only" checked={f.approval.includes(t)} onChange={() => toggle("approval", t)} />
+          {GATEABLE_TOOLS.map((t) => {
+            const usable = gateable(f.tools).includes(t);
+            const on = usable && f.approval.includes(t);
+            return (
+            <label key={t} title={usable ? "" : "Enable this tool first"}
+              className={`rounded-full border px-3 py-1 text-sm ${!usable ? "cursor-not-allowed border-line bg-panel text-muted/50 line-through" : on ? "cursor-pointer border-amber-300 bg-warn-soft text-warn" : "cursor-pointer border-line bg-panel text-muted"}`}>
+              <input type="checkbox" className="sr-only" disabled={!usable} checked={on} onChange={() => toggle("approval", t)} />
               {toolLabel[t] ?? t}
             </label>
-          ))}
+            );
+          })}
         </div>
       </fieldset>
 

@@ -37,6 +37,11 @@ export const TEAMMATE_TOOLS = [
 /** Tools a human can put behind an approval gate. */
 export const GATEABLE_TOOLS = ["send_email", "http_request", "ask_bot", "create_task"];
 
+/** A gate only means something for a tool the Bot has (teammate tools are always on). */
+export function gateable(tools: string[]): string[] {
+  return GATEABLE_TOOLS.filter((t) => tools.includes(t) || (TEAMMATE_TOOLS as readonly string[]).includes(t));
+}
+
 export const MODELS: Record<Provider, string[]> = {
   anthropic: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
   openai: ["gpt-5"],
@@ -70,7 +75,7 @@ export const TEMPLATES: Template[] = [
     job:
       "You keep the team organised. Turn requests into tasks, follow up on what is open, write short status " +
       "summaries, and delegate specialised work to the right teammate Bot with ask_bot.",
-    tools: ["web_search"],
+    tools: ["web_search", "send_email"],
     approval: ["send_email"],
     checkin_minutes: 240,
     starters: ["What's open this week?", "Plan the launch of our new pricing page", "Summarise what every Bot is working on"],
