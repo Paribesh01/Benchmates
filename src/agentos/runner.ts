@@ -51,9 +51,10 @@ async function context(bot: Bot): Promise<string> {
       [bot.slug],
     ),
   ]);
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const weekday = now.toLocaleDateString("en-US", { weekday: "long" });
   return [
-    `Today is ${today}.`,
+    `Today is ${weekday}, ${now.toISOString().slice(0, 10)}.`,
     `## Your memory\n${memories.length ? memories.map((m) => `- ${m.content}`).join("\n") : "(nothing saved yet)"}`,
     `## Your open tasks\n${tasks.length ? tasks.map((t) => `- [${t.id}] ${t.title}${t.due ? ` (due ${t.due})` : ""}`).join("\n") : "(none)"}`,
     `## Team roster (use ask_bot with the slug)\n${roster.length ? roster.map((r) => `- ${r.slug}: ${r.name}, ${r.role}`).join("\n") : "(you are the only Bot)"}`,

@@ -40,7 +40,7 @@ export const GATEABLE_TOOLS = ["send_email", "http_request", "ask_bot", "create_
 export const MODELS: Record<Provider, string[]> = {
   anthropic: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
   openai: ["gpt-5"],
-  groq: ["llama-3.3-70b-versatile"],
+  groq: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
   gemini: ["gemini-2.5-pro"],
   "openai-compatible": ["llama3.1"],
 };
