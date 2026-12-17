@@ -14,6 +14,7 @@ export function Sidebar() {
 
   const item = (href: string, label: React.ReactNode, active: boolean) => (
     <Link
+      key={href}
       href={href}
       className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors ${
         active ? "bg-side-2 text-white" : "text-side-ink hover:bg-side-2/60 hover:text-white"
