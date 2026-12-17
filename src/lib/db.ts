@@ -24,6 +24,20 @@ CREATE TABLE IF NOT EXISTS bothq.bots (
 ALTER TABLE bothq.bots ADD COLUMN IF NOT EXISTS system boolean NOT NULL DEFAULT false;
 ALTER TABLE bothq.bots ADD COLUMN IF NOT EXISTS ikey text UNIQUE;
 
+ALTER TABLE bothq.bots ADD COLUMN IF NOT EXISTS connections text[] NOT NULL DEFAULT '{}';
+
+-- Accounts the team connected (Google via OAuth, others as MCP servers registered in AgentOS).
+CREATE TABLE IF NOT EXISTS bothq.connections (
+  name       text PRIMARY KEY,                       -- e.g. github, notion, google-jane
+  service    text NOT NULL,                          -- google | github | notion | mcp
+  label      text NOT NULL,                          -- account email or description
+  secret     text,                                   -- sealed OAuth tokens (google)
+  meta       jsonb NOT NULL DEFAULT '{}',            -- scopes, MCP tools, ...
+  status     text NOT NULL DEFAULT 'connected',      -- connected | error
+  error      text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS bothq.threads (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   bot_slug    text NOT NULL REFERENCES bothq.bots(slug) ON DELETE CASCADE,
@@ -69,7 +83,7 @@ CREATE TABLE IF NOT EXISTS bothq.tasks (
 );
 `;
 
-const g = globalThis as unknown as { __bothqPool?: pg.Pool; __bothqReady?: Promise<void> };
+const g = globalThis as unknown as { __bothqPool?: pg.Pool; __bothqReady?: Promise<void>; __bothqSchema?: string };
 
 export function pool(): pg.Pool {
   if (!g.__bothqPool) {
@@ -80,8 +94,12 @@ export function pool(): pg.Pool {
   return g.__bothqPool;
 }
 
-/** Create the bothq schema once per process. */
+/** Create the bothq schema once per process (again if the schema changed, e.g. after a hot reload). */
 export function ready(): Promise<void> {
+  if (g.__bothqSchema !== SCHEMA) {
+    g.__bothqSchema = SCHEMA;
+    g.__bothqReady = undefined;
+  }
   g.__bothqReady ??= pool()
     .query(SCHEMA)
     .then(() => undefined)

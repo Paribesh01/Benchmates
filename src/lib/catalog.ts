@@ -16,7 +16,79 @@ export interface Bot {
   checkin_minutes: number | null;
   checkin_gen: number;
   system: boolean;
+  connections: string[];
   created_at: string;
+}
+
+/** Services the team can connect. Google uses OAuth; the others become MCP servers in AgentOS. */
+export interface Service {
+  id: "google" | "github" | "notion" | "mcp";
+  name: string;
+  icon: string;
+  blurb: string;
+  fields: Array<{ key: string; label: string; placeholder?: string; secret?: boolean; help?: string; optional?: boolean }>;
+}
+
+export const SERVICES: Service[] = [
+  {
+    id: "google",
+    name: "Google",
+    icon: "📬",
+    blurb: "Gmail and Google Calendar: read and search mail, draft and send replies, see and create events.",
+    fields: [],
+  },
+  {
+    id: "github",
+    name: "GitHub",
+    icon: "🐙",
+    blurb: "Issues, pull requests, repositories and code search (GitHub's MCP server).",
+    fields: [
+      {
+        key: "token",
+        label: "Personal access token",
+        secret: true,
+        placeholder: "github_pat_…",
+        help: "Create one at github.com/settings/personal-access-tokens with the repos and permissions the Bots need.",
+      },
+    ],
+  },
+  {
+    id: "notion",
+    name: "Notion",
+    icon: "📝",
+    blurb: "Search, read and update pages and databases (Notion's MCP server).",
+    fields: [
+      {
+        key: "token",
+        label: "Internal integration secret",
+        secret: true,
+        placeholder: "ntn_…",
+        help: "Create an integration at notion.so/profile/integrations, then share the pages it may use with it.",
+      },
+    ],
+  },
+  {
+    id: "mcp",
+    name: "Any MCP server",
+    icon: "🔌",
+    blurb: "Connect any service that has a remote MCP server (Linear, Sentry, Stripe, your own…).",
+    fields: [
+      { key: "name", label: "Name", placeholder: "linear" },
+      { key: "url", label: "Server URL", placeholder: "https://mcp.example.com/mcp" },
+      { key: "header", label: "Auth header", placeholder: "Authorization: Bearer …", secret: true, optional: true },
+    ],
+  },
+];
+
+export interface Connection {
+  name: string;
+  service: Service["id"];
+  label: string;
+  status: "connected" | "error";
+  error: string | null;
+  meta: { tools?: string[]; scopes?: string[] };
+  created_at: string;
+  bots?: string[];
 }
 
 /** Slug of the built-in Bot that creates other Bots by chatting. */

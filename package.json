@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@paribeshn/agentos": "^0.3.0",
     "@paribeshn/agentos-worker": "^0.3.0",
     "@slack/bolt": "^5.2.1",

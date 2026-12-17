@@ -55,6 +55,7 @@ export function Sidebar() {
         )}
         {item("/tasks", <><span className="w-5 text-center">☰</span>Tasks</>, path === "/tasks")}
         {item("/marketplace", <><span className="w-5 text-center">✦</span>Marketplace</>, path === "/marketplace")}
+        {item("/connections", <><span className="w-5 text-center">⇄</span>Connections</>, path === "/connections")}
       </nav>
 
       <div className="px-4 pt-4 pb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-white/40">
