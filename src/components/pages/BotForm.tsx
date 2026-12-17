@@ -1,0 +1,143 @@
+"use client";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { GATEABLE_TOOLS, MODELS, OPTIONAL_TOOLS, TEMPLATES, type Bot, type Provider } from "@/lib/catalog";
+import { api, refreshAll } from "@/lib/client";
+import { Button, ErrorNote, toolLabel } from "../ui";
+
+const CHECKINS = [
+  { v: "", label: "Off: only works when asked" },
+  { v: "60", label: "Every hour" },
+  { v: "240", label: "Every 4 hours" },
+  { v: "1440", label: "Once a day" },
+];
+
+/** Create a Bot (optionally from ?template=) or edit an existing one. */
+export function BotForm({ bot, onSaved }: { bot?: Bot; onSaved?: (b: Bot) => void }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const tpl = TEMPLATES.find((t) => t.id === params.get("template"));
+  const init = bot ?? {
+    name: tpl?.name ?? "",
+    emoji: tpl?.emoji ?? "🤖",
+    role: tpl?.role ?? "",
+    job: tpl?.job ?? "",
+    provider: "anthropic" as Provider,
+    model: MODELS.anthropic[0]!,
+    tools: tpl?.tools ?? ["web_search"],
+    approval: tpl?.approval ?? ["send_email"],
+    checkin_minutes: tpl?.checkin_minutes ?? null,
+  };
+  const [f, setF] = useState({ ...init, checkin: init.checkin_minutes ? String(init.checkin_minutes) : "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const toggle = (k: "tools" | "approval", id: string) =>
+    set(k, f[k].includes(id) ? f[k].filter((x) => x !== id) : [...f[k], id]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const body = { ...f, template: tpl?.id, checkin_minutes: f.checkin ? Number(f.checkin) : null };
+      const saved = bot
+        ? await api<Bot>(`/api/bots/${bot.slug}`, { method: "PATCH", json: body })
+        : await api<Bot>("/api/bots", { method: "POST", json: body });
+      refreshAll();
+      if (onSaved) onSaved(saved);
+      else router.push(`/bots/${saved.slug}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const label = "block text-sm font-medium mb-1.5";
+  const input = "w-full rounded-lg border border-line bg-panel px-3 py-2 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15";
+
+  return (
+    <form onSubmit={save} className={`${bot ? "" : "max-w-2xl mx-auto px-6 py-8"} space-y-6`}>
+      {tpl && !bot && (
+        <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+          Starting from the <strong>{tpl.name}</strong> template. Change anything you like.
+        </p>
+      )}
+      <div className="grid grid-cols-[5rem_1fr] gap-3">
+        <div>
+          <label className={label}>Icon</label>
+          <input className={`${input} text-center text-lg`} value={f.emoji} onChange={(e) => set("emoji", e.target.value)} maxLength={8} />
+        </div>
+        <div>
+          <label className={label}>Name</label>
+          <input className={input} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Invoice Bot" required />
+        </div>
+      </div>
+      <div>
+        <label className={label}>Role <span className="text-muted font-normal">(one line, shown to the team)</span></label>
+        <input className={input} value={f.role} onChange={(e) => set("role", e.target.value)} placeholder="Matches invoices to POs" />
+      </div>
+      <div>
+        <label className={label}>Job</label>
+        <textarea className={`${input} min-h-36`} value={f.job} onChange={(e) => set("job", e.target.value)} required
+          placeholder="Describe the job like you would to a new hire: what it owns, how it should work, what good looks like." />
+      </div>
+
+      <fieldset>
+        <legend className={label}>Tools</legend>
+        <p className="text-xs text-muted mb-2">Every Bot also has memory, a task list and can ask other Bots for help.</p>
+        <div className="space-y-2">
+          {OPTIONAL_TOOLS.map((t) => (
+            <label key={t.id} className="flex items-start gap-2.5 rounded-lg border border-line bg-panel px-3 py-2 text-sm cursor-pointer">
+              <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={f.tools.includes(t.id)} onChange={() => toggle("tools", t.id)} />
+              <span>
+                <span className="font-medium">{t.label}</span>
+                <span className="block text-xs text-muted">{t.help}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className={label}>Ask me first before…</legend>
+        <div className="flex flex-wrap gap-2">
+          {GATEABLE_TOOLS.map((t) => (
+            <label key={t} className={`cursor-pointer rounded-full border px-3 py-1 text-sm ${f.approval.includes(t) ? "border-amber-300 bg-warn-soft text-warn" : "border-line bg-panel text-muted"}`}>
+              <input type="checkbox" className="sr-only" checked={f.approval.includes(t)} onChange={() => toggle("approval", t)} />
+              {toolLabel[t] ?? t}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label className={label}>Takes initiative</label>
+          <select className={input} value={f.checkin} onChange={(e) => set("checkin", e.target.value)}>
+            {CHECKINS.map((c) => <option key={c.v} value={c.v}>{c.label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className={label}>Model</label>
+          <div className="flex gap-2">
+            <select className={`${input} w-36`} value={f.provider} onChange={(e) => {
+              const p = e.target.value as Provider;
+              setF((s) => ({ ...s, provider: p, model: MODELS[p][0]! }));
+            }}>
+              {Object.keys(MODELS).map((p) => <option key={p}>{p}</option>)}
+            </select>
+            <input className={input} list="models" value={f.model} onChange={(e) => set("model", e.target.value)} />
+            <datalist id="models">{MODELS[f.provider].map((m) => <option key={m} value={m} />)}</datalist>
+          </div>
+        </div>
+      </div>
+
+      <ErrorNote error={error} />
+      <div className="flex gap-2">
+        <Button type="submit" disabled={busy}>{busy ? "Saving…" : bot ? "Save changes" : "Hire Bot"}</Button>
+      </div>
+    </form>
+  );
+}
