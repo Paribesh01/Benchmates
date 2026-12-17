@@ -191,8 +191,14 @@ export async function reconcile(threadId: string): Promise<void> {
       if (run.status === "completed") [status, content] = ["done", runText(run)];
       else if (run.status === "failed" || run.status === "cancelled") [status, content] = ["failed", runText(run)];
       else if (run.status === "waiting_approval") status = "waiting_approval";
-      if (status !== m.status || content)
-        await q(`UPDATE bothq.messages SET status = $2, content = $3 WHERE id = $1`, [m.id, status, content]);
+      if (status === m.status && !content) return;
+      // A reply is placed where it finished, after any handoffs it made while working.
+      await q(
+        `UPDATE bothq.messages SET status = $2, content = $3,
+                created_at = CASE WHEN $2 IN ('done', 'failed') AND kind <> 'handoff' THEN now() ELSE created_at END
+          WHERE id = $1`,
+        [m.id, status, content],
+      );
     }),
   );
 }
