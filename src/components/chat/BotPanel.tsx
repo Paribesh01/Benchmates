@@ -41,31 +41,37 @@ export function BotPanel({ detail, reload }: { detail: BotDetail; reload: () => 
 
   const tabBtn = (t: Tab, label: string) => (
     <button onClick={() => setTab(t)}
-      className={`px-3 h-14 text-sm border-b-2 -mb-px ${tab === t ? "border-accent text-ink font-medium" : "border-transparent text-muted hover:text-ink"}`}>
+      className={`flex-1 h-8 rounded-lg text-[13px] ${tab === t ? "bg-hover text-ink font-medium" : "text-muted hover:text-ink"}`}>
       {label}
     </button>
   );
 
   return (
-    <aside className="w-80 shrink-0 border-l border-line bg-panel flex flex-col min-h-0">
-      <div className="flex border-b border-line px-2">
-        {tabBtn("memory", `Memory · ${memories.length}`)}
-        {tabBtn("tasks", `Tasks · ${open.length}`)}
+    <aside aria-label={`${bot.name} details`} className="w-78 shrink-0 border-l border-[#1c1f26] bg-side flex flex-col min-h-0">
+      <div className="px-[18px] pt-5 grid grid-cols-2 gap-2">
+        <Stat label="Conversations" value={detail.threads.length} />
+        <Stat label="Memories" value={memories.length} />
+        <Stat label="Open tasks" value={open.length} />
+        <Stat label="Initiative" value={bot.checkin_minutes ? `Every ${fmtMinutes(bot.checkin_minutes)}` : "Off"} />
+      </div>
+      <div className="mx-[18px] mt-5 flex gap-1 rounded-[10px] border border-line bg-panel p-1">
+        {tabBtn("memory", "Memory")}
+        {tabBtn("tasks", "Tasks")}
         {tabBtn("settings", "Settings")}
       </div>
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto px-[18px] py-4">
         {tab === "memory" && (
           <div className="space-y-3">
             <form onSubmit={addMemory} className="space-y-2">
               <textarea value={teach} onChange={(e) => setTeach(e.target.value)} rows={2}
                 placeholder={`Teach ${bot.name} something, e.g. "Renewals default to annual billing"`}
-                className="w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-accent" />
+                className="w-full rounded-[10px] border border-line bg-panel px-3 py-2 text-[13px] outline-none placeholder:text-muted focus:border-accent" />
               <Button type="submit" variant="ghost" disabled={!teach.trim()}>Save to memory</Button>
             </form>
             {memories.length === 0 && <p className="text-sm text-muted">Nothing saved yet. {bot.name} saves what it learns as you work together.</p>}
             <ul className="space-y-2">
               {memories.map((m) => (
-                <li key={m.id} className="group rounded-lg border border-line px-3 py-2 text-sm">
+                <li key={m.id} className="group rounded-[10px] border border-line bg-panel px-3 py-2.5 text-[13px] leading-[1.45] text-ink-2">
                   <p>{m.content}</p>
                   <div className="mt-1 flex text-[11px] text-muted">
                     {timeAgo(m.created_at)}
@@ -81,9 +87,9 @@ export function BotPanel({ detail, reload }: { detail: BotDetail; reload: () => 
           <ul className="space-y-2">
             {tasks.length === 0 && <p className="text-sm text-muted">No tasks yet. Bots add tasks for follow-ups they own.</p>}
             {tasks.map((t) => (
-              <li key={t.id} className="rounded-lg border border-line px-3 py-2">
+              <li key={t.id} className="rounded-[10px] border border-line bg-panel px-3 py-2.5">
                 <label className="flex gap-2 text-sm">
-                  <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={t.status === "done"}
+                  <input type="checkbox" className="mt-0.5" checked={t.status === "done"}
                     onChange={() => setTask(t.id, t.status === "done" ? "open" : "done")} />
                   <span className={t.status === "done" ? "line-through text-muted" : ""}>{t.title}</span>
                 </label>
@@ -96,7 +102,7 @@ export function BotPanel({ detail, reload }: { detail: BotDetail; reload: () => 
 
         {tab === "settings" && (
           <div className="space-y-5">
-            <div className="rounded-lg bg-canvas p-3 text-xs text-muted space-y-1">
+            <div className="rounded-[10px] border border-line bg-panel p-3 text-xs text-muted space-y-1">
               <p><strong className="text-ink">Model:</strong> {bot.provider} / {bot.model}</p>
               <p><strong className="text-ink">Tools:</strong> {[...bot.tools].map((t) => toolLabel[t] ?? t).join(", ") || "teammate tools only"}</p>
               <p><strong className="text-ink">Asks first before:</strong> {bot.approval.map((t) => toolLabel[t] ?? t).join(", ") || "nothing"}</p>
@@ -110,5 +116,14 @@ export function BotPanel({ detail, reload }: { detail: BotDetail; reload: () => 
         )}
       </div>
     </aside>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border border-line bg-panel p-3">
+      <div className="text-xs text-muted">{label}</div>
+      <div className="mt-1 text-lg font-semibold truncate">{value}</div>
+    </div>
   );
 }

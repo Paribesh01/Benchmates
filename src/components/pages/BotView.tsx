@@ -6,7 +6,7 @@ import { TEMPLATES, type Bot } from "@/lib/catalog";
 import { api, refreshAll, timeAgo, useApi } from "@/lib/client";
 import { Chat, Composer } from "../chat/Chat";
 import { BotPanel } from "../chat/BotPanel";
-import { ErrorNote } from "../ui";
+import { Avatar, ErrorNote } from "../ui";
 
 export interface BotDetail {
   bot: Bot;
@@ -50,24 +50,25 @@ export function BotView() {
   return (
     <div className="flex h-full min-h-0">
       {/* threads */}
-      <div className="w-60 shrink-0 border-r border-line bg-panel flex flex-col">
-        <div className="h-14 px-4 flex items-center gap-2 border-b border-line">
-          <span className="text-xl">{bot.emoji}</span>
+      <div className="w-56 shrink-0 border-r border-[#1c1f26] bg-canvas flex flex-col">
+        <div className="h-16 px-4 flex items-center gap-2.5 border-b border-[#1c1f26]">
+          <Avatar slug={bot.slug} emoji={bot.emoji} size={28} />
           <div className="min-w-0">
             <p className="font-semibold leading-tight truncate">{bot.name}</p>
-            <p className="text-[11px] text-muted truncate">{bot.role || "AI teammate"}</p>
+            <p className="text-xs text-muted truncate">{bot.role || "AI teammate"}</p>
           </div>
         </div>
         <div className="p-2">
-          <Link href={`/bots/${slug}`} className={`block rounded-md px-2.5 py-1.5 text-sm font-medium ${!threadId ? "bg-accent-soft text-accent" : "hover:bg-canvas"}`}>
-            {bot.system ? "+ Hire another Bot" : "+ New conversation"}
+          <Link href={`/bots/${slug}`} className={`flex items-center gap-2 rounded-[10px] border px-3 py-2 text-[13px] font-medium ${!threadId ? "border-accent/40 bg-accent-soft text-[#b4aaff]" : "border-line-2 bg-raised hover:bg-hover"}`}>
+            <span className="text-base leading-none">+</span>{bot.system ? "Hire another Bot" : "New conversation"}
           </Link>
         </div>
+        <p className="px-4 pt-2 pb-1 text-[11px] font-medium uppercase tracking-[0.06em] text-muted">Conversations</p>
         <div className="flex-1 overflow-y-auto px-2 pb-2 space-y-0.5">
           {data.threads.map((t) => (
-            <Link key={t.id} href={`/bots/${slug}/${t.id}`}
-              className={`block rounded-md px-2.5 py-1.5 ${t.id === threadId ? "bg-canvas" : "hover:bg-canvas/70"}`}>
-              <p className="text-sm truncate">{t.kind === "checkins" ? "⏰ Check-ins" : t.title}</p>
+            <Link key={t.id} href={`/bots/${slug}/${t.id}`} aria-current={t.id === threadId ? "page" : undefined}
+              className={`block rounded-[10px] px-2.5 py-2 ${t.id === threadId ? "bg-hover text-white" : "hover:bg-hover/60"}`}>
+              <p className="text-[13px] truncate">{t.kind === "checkins" ? "Check-ins" : t.title}</p>
               <p className="text-[11px] text-muted">{timeAgo(t.updated_at)}</p>
             </Link>
           ))}
@@ -82,8 +83,8 @@ export function BotView() {
           <>
             <div className="flex-1 overflow-y-auto grid place-items-center px-6">
               <div className="max-w-xl w-full text-center">
-                <div className="mx-auto grid place-items-center size-16 rounded-2xl bg-panel border border-line text-3xl">{bot.emoji}</div>
-                <h2 className="mt-4 text-xl font-semibold">{bot.system ? "Who do you want to hire?" : `Give ${bot.name} some work`}</h2>
+                <div className="flex justify-center"><Avatar slug={bot.slug} emoji={bot.emoji} size={56} /></div>
+                <h2 className="mt-4 font-display text-2xl font-semibold tracking-tight">{bot.system ? "Who do you want to hire?" : `Give ${bot.name} some work`}</h2>
                 <p className="mt-1 text-sm text-muted">
                   {bot.system
                     ? "Describe the teammate you need in your own words. The Builder asks a couple of questions and sets the Bot up for you."
@@ -93,7 +94,7 @@ export function BotView() {
                   <div className="mt-6 grid gap-2">
                     {starters.map((s) => (
                       <button key={s} disabled={sending} onClick={() => startThread(s)}
-                        className="rounded-lg border border-line bg-panel px-4 py-2.5 text-left text-sm hover:border-accent/40">
+                        className="rounded-xl border border-line bg-panel px-4 py-3 text-left text-sm hover:border-accent/40 hover:bg-raised">
                         {s}
                       </button>
                     ))}
@@ -101,7 +102,7 @@ export function BotView() {
                 )}
               </div>
             </div>
-            <div className="px-6 pb-5">
+            <div className="px-6 pb-5 max-w-[820px] w-full mx-auto space-y-2">
               <ErrorNote error={sendError} />
               <Composer disabled={sending} placeholder={bot.system ? "Describe the Bot you need…" : `Message ${bot.name}…`} onSend={startThread} />
             </div>
