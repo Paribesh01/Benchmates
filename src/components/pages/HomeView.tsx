@@ -23,11 +23,11 @@ export function HomeView() {
               Bots, and checks in on its own. Anything risky waits for your yes.
             </p>
             <div className="mt-5 flex gap-2">
-              <Link href="/marketplace" className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
-                Browse Bots
+              <Link href="/bots/builder" className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+                ✨ Create a Bot by chatting
               </Link>
-              <Link href="/hire" className="rounded-lg border border-line bg-panel px-4 py-2 text-sm font-medium hover:bg-canvas">
-                Build your own
+              <Link href="/marketplace" className="rounded-lg border border-line bg-panel px-4 py-2 text-sm font-medium hover:bg-canvas">
+                Browse Bots
               </Link>
             </div>
           </section>

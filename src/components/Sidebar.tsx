@@ -32,6 +32,14 @@ export function Sidebar() {
       </Link>
 
       <nav className="p-2 space-y-0.5">
+        <Link
+          href="/bots/builder"
+          className={`mb-2 flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium transition-colors ${
+            path?.startsWith("/bots/builder") ? "bg-accent text-white" : "bg-accent/90 text-white hover:bg-accent"
+          }`}
+        >
+          <span className="w-5 text-center">✨</span>New Bot
+        </Link>
         {item("/", <><span className="w-5 text-center">⌂</span>Home</>, path === "/")}
         {item(
           "/approvals",

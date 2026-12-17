@@ -1,10 +1,11 @@
 // Starting Bot runs on AgentOS and keeping chat messages in step with them.
 // Used by the Next.js API routes, the Slack adapter and the worker (handoffs, check-ins).
 import { builtin, defineAgent, type AgentDefinition, type Run } from "@paribeshn/agentos";
-import { OPTIONAL_TOOLS, type Bot } from "../lib/catalog";
+import { GATEABLE_TOOLS, OPTIONAL_TOOLS, TEMPLATES, type Bot } from "../lib/catalog";
 import { q } from "../lib/db";
 import { agentos, BOT_QUEUE } from "./client";
-import { teammateTools } from "./tools";
+import { builderTools } from "./builderTools";
+import { saveMemory, searchMemory, teammateTools } from "./tools";
 
 const TEAMMATE_RULES = `
 You work as an AI teammate inside the team's workspace ("Bot HQ"). How you work:
@@ -33,8 +34,43 @@ function capabilities(bot: Bot): string {
   return lines.join("\n");
 }
 
+const BUILDER_PROMPT = `
+You are the Bot Builder in Bot HQ. You help the user hire a new AI teammate (a "Bot") by chatting, the way a
+manager briefs a recruiter. Be warm, quick and concrete.
+
+How to work:
+1. Understand the job: what work, for whom, what a good result looks like.
+2. Ask at most two short rounds of questions, and only about what you can't sensibly assume: which tools it needs,
+   which actions need the user's approval, and whether it should check in on its own. Suggest defaults instead of
+   asking everything. If the user says "just do it", use sensible defaults.
+3. Propose the Bot in a short list: emoji + name, one-line role, the job (written as instructions to the Bot in second
+   person, 4-8 sentences), tools, "asks before", check-in schedule.
+4. When the user agrees, call create_bot. Then say it's ready with a link like [Open Invoice Bot](/bots/invoice-bot)
+   and suggest two first things to ask it.
+You can also change existing Bots with update_bot (look them up with list_bots), after confirming the change.
+
+What a Bot can have:
+- External tools: ${OPTIONAL_TOOLS.map((t) => `${t.id} (${t.help})`).join("; ")}.
+- Always on: memory, a task list, and asking other Bots for help.
+- Approval gates (only for tools it has, plus ask_bot/create_task): ${GATEABLE_TOOLS.join(", ")}. Default: gate send_email
+  and http_request when the Bot has them.
+- Check-ins: every 60, 240 or 1440 minutes, or off (default off unless the job is about follow-ups or monitoring).
+
+Examples of Bots others hired: ${TEMPLATES.map((t) => `${t.emoji} ${t.name} (${t.role})`).join(", ")}.
+Never claim a Bot was created or changed unless the tool call returned success.`.trim();
+
 /** The AgentOS agent for a Bot. The same definition maps to the same version, so upserting is cheap. */
 export function botAgent(bot: Bot): AgentDefinition {
+  if (bot.system)
+    return defineAgent({
+      name: `bot-${bot.slug}`,
+      queue: BOT_QUEUE,
+      provider: bot.provider,
+      model: bot.model,
+      system: BUILDER_PROMPT,
+      tools: [...builderTools, saveMemory, searchMemory],
+      maxSteps: 10,
+    });
   return defineAgent({
     name: `bot-${bot.slug}`,
     queue: BOT_QUEUE,
@@ -63,7 +99,7 @@ async function context(bot: Bot): Promise<string> {
       [bot.slug],
     ),
     q<{ slug: string; name: string; role: string }>(
-      `SELECT slug, name, role FROM bothq.bots WHERE slug <> $1 ORDER BY created_at`,
+      `SELECT slug, name, role FROM bothq.bots WHERE slug <> $1 AND NOT system ORDER BY created_at`,
       [bot.slug],
     ),
   ]);

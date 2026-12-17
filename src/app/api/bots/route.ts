@@ -1,15 +1,16 @@
 import { cleanBotInput } from "@/lib/botInput";
-import { createBot } from "@/lib/bots";
+import { createBot, ensureBuilder } from "@/lib/bots";
 import type { Bot } from "@/lib/catalog";
 import { q } from "@/lib/db";
 import { handle, json } from "@/lib/http";
 
 export const GET = handle(async () => {
+  await ensureBuilder();
   const bots = await q<Bot & { open_tasks: number; memories: number }>(
     `SELECT b.*,
             (SELECT count(*)::int FROM bothq.tasks t WHERE t.bot_slug = b.slug AND t.status = 'open') AS open_tasks,
             (SELECT count(*)::int FROM bothq.memories m WHERE m.bot_slug = b.slug) AS memories
-       FROM bothq.bots b ORDER BY b.created_at`,
+       FROM bothq.bots b WHERE NOT b.system ORDER BY b.created_at`,
   );
   return json(bots);
 });

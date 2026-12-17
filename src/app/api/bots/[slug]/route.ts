@@ -1,11 +1,12 @@
-import { getBot, scheduleCheckins } from "@/agentos/runner";
-import type { Bot } from "@/lib/catalog";
+import { getBot } from "@/agentos/runner";
+import { ensureBuilder, updateBot } from "@/lib/bots";
+import { BUILDER_SLUG } from "@/lib/catalog";
 import { q } from "@/lib/db";
 import { handle, json, type Ctx } from "@/lib/http";
-import { cleanBotInput } from "@/lib/botInput";
 
 export const GET = handle(async (_req: Request, { params }: Ctx<"slug">) => {
   const { slug } = await params;
+  if (slug === BUILDER_SLUG) await ensureBuilder();
   const bot = await getBot(slug);
   if (!bot) return json({ error: "not found" }, 404);
   const [threads, memories, tasks] = await Promise.all([
@@ -20,19 +21,12 @@ export const PATCH = handle(async (req: Request, { params }: Ctx<"slug">) => {
   const { slug } = await params;
   const old = await getBot(slug);
   if (!old) return json({ error: "not found" }, 404);
-  const b = cleanBotInput({ ...old, ...(await req.json()) });
-  const scheduleChanged = b.checkin_minutes !== old.checkin_minutes;
-  const [bot] = await q<Bot>(
-    `UPDATE bothq.bots SET name=$2, emoji=$3, role=$4, job=$5, provider=$6, model=$7, tools=$8, approval=$9,
-            checkin_minutes=$10, checkin_gen = checkin_gen + $11 WHERE slug=$1 RETURNING *`,
-    [slug, b.name || old.name, b.emoji, b.role, b.job || old.job, b.provider, b.model, b.tools, b.approval, b.checkin_minutes, scheduleChanged ? 1 : 0],
-  );
-  if (scheduleChanged && bot!.checkin_minutes) await scheduleCheckins(slug, bot!.checkin_gen);
-  return json(bot);
+  return json(await updateBot(old, await req.json()));
 });
 
 export const DELETE = handle(async (_req: Request, { params }: Ctx<"slug">) => {
   const { slug } = await params;
+  if (slug === BUILDER_SLUG) return json({ error: "the Bot Builder can't be removed" }, 400);
   await q(`DELETE FROM bothq.bots WHERE slug = $1`, [slug]); // check-in loops stop: the Bot is gone
   return json({ ok: true });
 });

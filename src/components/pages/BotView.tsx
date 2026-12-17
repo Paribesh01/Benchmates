@@ -25,7 +25,13 @@ export function BotView() {
   if (error) return <div className="p-6"><ErrorNote error={error} /></div>;
   if (!data) return <div className="flex-1 grid place-items-center text-muted text-sm">Loading…</div>;
   const { bot } = data;
-  const starters = TEMPLATES.find((t) => t.id === bot.template)?.starters ?? [];
+  const starters = bot.system
+    ? [
+        "I need a Bot that chases unpaid invoices every week",
+        "Hire someone to watch competitor launches and brief me",
+        "Make a Bot that answers customer questions using our FAQ",
+      ]
+    : TEMPLATES.find((t) => t.id === bot.template)?.starters ?? [];
 
   async function startThread(text: string) {
     setSending(true);
@@ -54,7 +60,7 @@ export function BotView() {
         </div>
         <div className="p-2">
           <Link href={`/bots/${slug}`} className={`block rounded-md px-2.5 py-1.5 text-sm font-medium ${!threadId ? "bg-accent-soft text-accent" : "hover:bg-canvas"}`}>
-            + New conversation
+            {bot.system ? "+ Hire another Bot" : "+ New conversation"}
           </Link>
         </div>
         <div className="flex-1 overflow-y-auto px-2 pb-2 space-y-0.5">
@@ -77,8 +83,12 @@ export function BotView() {
             <div className="flex-1 overflow-y-auto grid place-items-center px-6">
               <div className="max-w-xl w-full text-center">
                 <div className="mx-auto grid place-items-center size-16 rounded-2xl bg-panel border border-line text-3xl">{bot.emoji}</div>
-                <h2 className="mt-4 text-xl font-semibold">Give {bot.name} some work</h2>
-                <p className="mt-1 text-sm text-muted">Ask a question, hand over a task, or teach it how your team does things.</p>
+                <h2 className="mt-4 text-xl font-semibold">{bot.system ? "Who do you want to hire?" : `Give ${bot.name} some work`}</h2>
+                <p className="mt-1 text-sm text-muted">
+                  {bot.system
+                    ? "Describe the teammate you need in your own words. The Builder asks a couple of questions and sets the Bot up for you."
+                    : "Ask a question, hand over a task, or teach it how your team does things."}
+                </p>
                 {starters.length > 0 && (
                   <div className="mt-6 grid gap-2">
                     {starters.map((s) => (
@@ -93,13 +103,13 @@ export function BotView() {
             </div>
             <div className="px-6 pb-5">
               <ErrorNote error={sendError} />
-              <Composer disabled={sending} placeholder={`Message ${bot.name}…`} onSend={startThread} />
+              <Composer disabled={sending} placeholder={bot.system ? "Describe the Bot you need…" : `Message ${bot.name}…`} onSend={startThread} />
             </div>
           </>
         )}
       </div>
 
-      <BotPanel detail={data} reload={reload} />
+      {!bot.system && <BotPanel detail={data} reload={reload} />}
     </div>
   );
 }

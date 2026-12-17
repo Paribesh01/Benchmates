@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS bothq.bots (
   created_at      timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE bothq.bots ADD COLUMN IF NOT EXISTS system boolean NOT NULL DEFAULT false;
+ALTER TABLE bothq.bots ADD COLUMN IF NOT EXISTS ikey text UNIQUE;
+
 CREATE TABLE IF NOT EXISTS bothq.threads (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   bot_slug    text NOT NULL REFERENCES bothq.bots(slug) ON DELETE CASCADE,

@@ -15,8 +15,12 @@ export interface Bot {
   template: string | null;
   checkin_minutes: number | null;
   checkin_gen: number;
+  system: boolean;
   created_at: string;
 }
+
+/** Slug of the built-in Bot that creates other Bots by chatting. */
+export const BUILDER_SLUG = "builder";
 
 /** Tools a bot can be given. Teammate tools (memory, tasks, handoff) are always on. */
 export const OPTIONAL_TOOLS: Array<{ id: string; label: string; help: string; risky?: boolean }> = [

@@ -44,11 +44,16 @@ export default function Marketplace() {
             <span className="text-2xl">🛠️</span>
             <div>
               <p className="font-medium">Need a different job done?</p>
-              <p className="text-sm text-muted">Describe the job in plain words and pick its tools and approval gates.</p>
+              <p className="text-sm text-muted">Tell the Bot Builder what you need, like you&apos;d brief a recruiter.</p>
             </div>
-            <Link href="/hire" className="ml-auto rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-canvas">
-              Build a Bot
-            </Link>
+            <div className="ml-auto flex gap-2">
+              <Link href="/bots/builder" className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">
+                Describe it in chat
+              </Link>
+              <Link href="/hire" className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-canvas">
+                Use the form
+              </Link>
+            </div>
           </section>
         </div>
       </div>
