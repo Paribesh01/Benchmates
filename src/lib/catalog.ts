@@ -114,8 +114,11 @@ export const TEAMMATE_TOOLS = [
 export const GATEABLE_TOOLS = ["send_email", "http_request", "ask_bot", "create_task"];
 
 /** A gate only means something for a tool the Bot has (teammate tools are always on). */
-export function gateable(tools: string[]): string[] {
-  return GATEABLE_TOOLS.filter((t) => tools.includes(t) || (TEAMMATE_TOOLS as readonly string[]).includes(t));
+export function gateable(tools: string[], connections: string[] = []): string[] {
+  return [
+    ...GATEABLE_TOOLS.filter((t) => tools.includes(t) || (TEAMMATE_TOOLS as readonly string[]).includes(t)),
+    ...connections.map((c) => `${c}.*`), // "ask before any action in this account"
+  ];
 }
 
 export const MODELS: Record<Provider, string[]> = {

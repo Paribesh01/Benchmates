@@ -5,7 +5,20 @@ import { BUILDER_SLUG, slugify, type Bot } from "./catalog";
 import { q } from "./db";
 import { configuredProviders, defaultModel } from "./providers";
 
-export async function createBot(b: BotInput, ikey?: string): Promise<Bot> {
+/** Keep only accounts that are actually connected (and gates that belong to them). */
+async function realConnections(b: BotInput): Promise<BotInput> {
+  if (!b.connections.length) return b;
+  const rows = await q<{ name: string }>(`SELECT name FROM bothq.connections WHERE name = ANY($1)`, [b.connections]);
+  const ok = new Set(rows.map((r) => r.name));
+  return {
+    ...b,
+    connections: b.connections.filter((c) => ok.has(c)),
+    approval: b.approval.filter((a) => !a.endsWith(".*") || ok.has(a.slice(0, -2))),
+  };
+}
+
+export async function createBot(input: BotInput, ikey?: string): Promise<Bot> {
+  const b = await realConnections(input);
   if (!b.name || !b.job) throw new Error("name and job are required");
   if (ikey) {
     const [existing] = await q<Bot>(`SELECT * FROM bothq.bots WHERE ikey = $1`, [ikey]);
@@ -18,9 +31,10 @@ export async function createBot(b: BotInput, ikey?: string): Promise<Bot> {
   let slug = base === BUILDER_SLUG ? `${base}-bot` : base;
   for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
   const [bot] = await q<Bot>(
-    `INSERT INTO bothq.bots (slug, name, emoji, role, job, provider, model, tools, approval, template, checkin_minutes, ikey)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-    [slug, b.name, b.emoji, b.role, b.job, b.provider, b.model, b.tools, b.approval, b.template, b.checkin_minutes, ikey ?? null],
+    `INSERT INTO bothq.bots (slug, name, emoji, role, job, provider, model, tools, approval, template, checkin_minutes, ikey, connections)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+    [slug, b.name, b.emoji, b.role, b.job, b.provider, b.model, b.tools, b.approval, b.template, b.checkin_minutes, ikey ?? null,
+     b.connections],
   );
   if (bot!.checkin_minutes) await scheduleCheckins(slug, bot!.checkin_gen);
   return bot!;
@@ -28,13 +42,13 @@ export async function createBot(b: BotInput, ikey?: string): Promise<Bot> {
 
 /** Apply a partial change; a changed check-in schedule restarts the check-in loop. */
 export async function updateBot(old: Bot, patch: Record<string, unknown>): Promise<Bot> {
-  const b = cleanBotInput({ ...old, ...patch });
+  const b = await realConnections(cleanBotInput({ ...old, ...patch }));
   const scheduleChanged = b.checkin_minutes !== old.checkin_minutes;
   const [bot] = await q<Bot>(
     `UPDATE bothq.bots SET name=$2, emoji=$3, role=$4, job=$5, provider=$6, model=$7, tools=$8, approval=$9,
-            checkin_minutes=$10, checkin_gen = checkin_gen + $11 WHERE slug=$1 RETURNING *`,
+            checkin_minutes=$10, checkin_gen = checkin_gen + $11, connections=$12 WHERE slug=$1 RETURNING *`,
     [old.slug, b.name || old.name, b.emoji, b.role, b.job || old.job, b.provider, b.model, b.tools, b.approval,
-     b.checkin_minutes, scheduleChanged ? 1 : 0],
+     b.checkin_minutes, scheduleChanged ? 1 : 0, b.connections],
   );
   if (scheduleChanged && bot!.checkin_minutes) await scheduleCheckins(old.slug, bot!.checkin_gen);
   return bot!;

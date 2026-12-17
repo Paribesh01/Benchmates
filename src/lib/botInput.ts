@@ -11,7 +11,10 @@ export function cleanBotInput(body: Record<string, unknown>) {
   const fallback = defaultModel();
   const provider = PROVIDERS.includes(body.provider as Provider) ? (body.provider as Provider) : fallback.provider;
   const tools = Array.isArray(body.tools) ? (body.tools as string[]).filter((t) => TOOL_IDS.has(t)) : [];
-  const allowed = gateable(tools);
+  const connections = Array.isArray(body.connections)
+    ? [...new Set((body.connections as string[]).filter((c) => typeof c === "string" && /^[a-z0-9-]{1,50}$/.test(c)))]
+    : [];
+  const allowed = gateable(tools, connections);
   const approval = Array.isArray(body.approval) ? (body.approval as string[]).filter((t) => allowed.includes(t)) : [];
   const minutes = Number(body.checkin_minutes);
   return {
@@ -22,6 +25,7 @@ export function cleanBotInput(body: Record<string, unknown>) {
     provider,
     model: str("model", 100) || MODELS[provider][0]!,
     tools,
+    connections,
     approval,
     template: str("template", 60) || null,
     checkin_minutes: Number.isFinite(minutes) && minutes >= 5 ? Math.round(minutes) : null,

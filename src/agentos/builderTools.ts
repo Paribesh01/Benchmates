@@ -15,7 +15,12 @@ const botFields = {
     .max(4000)
     .describe("Instructions to the Bot in second person ('You ...'): what it owns, how it works, what good looks like"),
   tools: z.array(z.enum(toolIds)).describe("External tools it needs"),
-  approval: z.array(z.string()).describe("Tools that need the user's approval before each use"),
+  connections: z
+    .array(z.string())
+    .describe("Connected accounts (names from the context) the Bot may use, e.g. ['github']"),
+  approval: z
+    .array(z.string())
+    .describe("Tools that need the user's approval before each use; '<account>.*' gates every action of an account"),
   checkin_minutes: z.number().int().nullable().describe("Proactive check-in interval in minutes: 60 (hourly), 240, 1440 (daily), 10080 (weekly), or null for off"),
 };
 

@@ -1,6 +1,6 @@
 // Starting Bot runs on AgentOS and keeping chat messages in step with them.
 // Used by the Next.js API routes, the Slack adapter and the worker (handoffs, check-ins).
-import { builtin, defineAgent, type AgentDefinition, type Run } from "@paribeshn/agentos";
+import { builtin, defineAgent, mcp, type AgentDefinition, type Run } from "@paribeshn/agentos";
 import { GATEABLE_TOOLS, OPTIONAL_TOOLS, TEMPLATES, type Bot } from "../lib/catalog";
 import { q } from "../lib/db";
 import { agentos, BOT_QUEUE } from "./client";
@@ -26,6 +26,11 @@ function capabilities(bot: Bot): string {
     lines.push(
       `You do NOT have: ${missing.map((t) => `${t.id} (${t.label.toLowerCase()})`).join(", ")}. ` +
         `If asked to do one of these, say you can't do it yourself, and offer a draft or ask a teammate Bot that can.`,
+    );
+  if (bot.connections.length)
+    lines.push(
+      `Connected accounts you can use: ${bot.connections.join(", ")}. Their tools are named <account>__<tool>. ` +
+        `Use them when the job needs that account's data or actions.`,
     );
   lines.push(
     "Only say an action happened (email sent, request made, task done) if a tool call in this conversation " +
@@ -77,7 +82,11 @@ export function botAgent(bot: Bot): AgentDefinition {
     provider: bot.provider,
     model: bot.model,
     system: `You are ${bot.name}${bot.role ? ` (${bot.role})` : ""}.\n\nYour job:\n${bot.job}\n\n${TEAMMATE_RULES}\n\n${capabilities(bot)}`,
-    tools: [...teammateTools, ...bot.tools.map((t) => builtin(t))],
+    tools: [
+      ...teammateTools,
+      ...bot.tools.map((t) => builtin(t)),
+      ...bot.connections.filter((c) => !c.startsWith("google")).map((c) => mcp(c)),
+    ],
     approval: { require: bot.approval, timeoutMs: 3 * 24 * 60 * 60_000 },
     maxSteps: 16,
   });
@@ -89,7 +98,7 @@ export async function getBot(slug: string): Promise<Bot | null> {
 }
 
 async function context(bot: Bot): Promise<string> {
-  const [memories, tasks, roster] = await Promise.all([
+  const [memories, tasks, roster, accounts] = await Promise.all([
     q<{ content: string }>(
       `SELECT content FROM bothq.memories WHERE bot_slug = $1 ORDER BY created_at DESC LIMIT 60`,
       [bot.slug],
@@ -102,13 +111,23 @@ async function context(bot: Bot): Promise<string> {
       `SELECT slug, name, role FROM bothq.bots WHERE slug <> $1 AND NOT system ORDER BY created_at`,
       [bot.slug],
     ),
+    q<{ name: string; service: string; label: string; meta: { tools?: string[] } }>(
+      `SELECT name, service, label, meta FROM bothq.connections WHERE $1 OR name = ANY($2) ORDER BY created_at`,
+      [bot.system, bot.connections],
+    ),
   ]);
+  const accountLines = accounts.map(
+    (a) => `- ${a.name}: ${a.label} (${a.service}${a.meta.tools ? `, ${a.meta.tools.length} tools` : ""})`,
+  );
   const now = new Date();
   const weekday = now.toLocaleDateString("en-US", { weekday: "long" });
   return [
     `Today is ${weekday}, ${now.toISOString().slice(0, 10)}.`,
     `## Your memory\n${memories.length ? memories.map((m) => `- ${m.content}`).join("\n") : "(nothing saved yet)"}`,
     `## Your open tasks\n${tasks.length ? tasks.map((t) => `- [${t.id}] ${t.title}${t.due ? ` (due ${t.due})` : ""}`).join("\n") : "(none)"}`,
+    `## ${bot.system ? "Connected accounts a new Bot can be given (pass names in connections)" : "Your connected accounts"}\n${
+      accountLines.length ? accountLines.join("\n") : bot.system ? "(none yet: the user can add some on the Connections page)" : "(none)"
+    }`,
     `## Team roster (use ask_bot with the slug)\n${roster.length ? roster.map((r) => `- ${r.slug}: ${r.name}, ${r.role}`).join("\n") : "(you are the only Bot)"}`,
   ].join("\n\n");
 }

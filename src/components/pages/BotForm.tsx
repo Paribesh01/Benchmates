@@ -1,7 +1,7 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { gateable, GATEABLE_TOOLS, MODELS, OPTIONAL_TOOLS, TEMPLATES, type Bot, type Provider } from "@/lib/catalog";
+import { gateable, GATEABLE_TOOLS, MODELS, OPTIONAL_TOOLS, TEMPLATES, type Bot, type Connection, type Provider } from "@/lib/catalog";
 import { api, refreshAll, useApi } from "@/lib/client";
 import { Button, ErrorNote, toolLabel } from "../ui";
 
@@ -27,6 +27,7 @@ export function BotForm({ bot, onSaved }: { bot?: Bot; onSaved?: (b: Bot) => voi
     model: MODELS.anthropic[0]!,
     tools: tpl?.tools ?? ["web_search"],
     approval: tpl?.approval ?? ["send_email"],
+    connections: [] as string[],
     checkin_minutes: tpl?.checkin_minutes ?? null,
   };
   const [f, setF] = useState({ ...init, checkin: init.checkin_minutes ? String(init.checkin_minutes) : "" });
@@ -40,7 +41,9 @@ export function BotForm({ bot, onSaved }: { bot?: Bot; onSaved?: (b: Bot) => voi
   const provider = auto ?? f.provider;
   const model = auto ? MODELS[auto][0]! : f.model;
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
-  const toggle = (k: "tools" | "approval", id: string) =>
+  const { data: conn } = useApi<{ connections: Connection[] }>("/api/connections");
+  const accounts = conn?.connections ?? [];
+  const toggle = (k: "tools" | "approval" | "connections", id: string) =>
     set(k, f[k].includes(id) ? f[k].filter((x) => x !== id) : [...f[k], id]);
 
   async function save(e: React.FormEvent) {
@@ -109,16 +112,34 @@ export function BotForm({ bot, onSaved }: { bot?: Bot; onSaved?: (b: Bot) => voi
       </fieldset>
 
       <fieldset>
+        <legend className={label}>Accounts</legend>
+        <p className="text-xs text-muted mb-2">Connected accounts this Bot may use. Add more on the <a className="text-accent underline" href="/connections">Connections</a> page.</p>
+        {accounts.length === 0 ? (
+          <p className="text-sm text-muted">No accounts connected yet.</p>
+        ) : (
+          <div className="space-y-2">
+            {accounts.map((a) => (
+              <label key={a.name} className="flex items-center gap-2.5 rounded-lg border border-line bg-panel px-3 py-2 text-sm cursor-pointer">
+                <input type="checkbox" className="accent-indigo-500" checked={f.connections.includes(a.name)} onChange={() => toggle("connections", a.name)} />
+                <span className="font-medium">{a.label}</span>
+                <span className="text-xs text-muted">{a.service} · {a.name}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </fieldset>
+
+      <fieldset>
         <legend className={label}>Ask me first before…</legend>
         <div className="flex flex-wrap gap-2">
-          {GATEABLE_TOOLS.map((t) => {
-            const usable = gateable(f.tools).includes(t);
+          {[...GATEABLE_TOOLS, ...f.connections.map((c) => `${c}.*`)].map((t) => {
+            const usable = gateable(f.tools, f.connections).includes(t);
             const on = usable && f.approval.includes(t);
             return (
             <label key={t} title={usable ? "" : "Enable this tool first"}
               className={`rounded-full border px-3 py-1 text-sm ${!usable ? "cursor-not-allowed border-line bg-panel text-muted/50 line-through" : on ? "cursor-pointer border-amber-300 bg-warn-soft text-warn" : "cursor-pointer border-line bg-panel text-muted"}`}>
               <input type="checkbox" className="sr-only" disabled={!usable} checked={on} onChange={() => toggle("approval", t)} />
-              {toolLabel[t] ?? t}
+              {toolLabel[t] ?? (t.endsWith(".*") ? `Any ${t.slice(0, -2)} action` : t)}
             </label>
             );
           })}
