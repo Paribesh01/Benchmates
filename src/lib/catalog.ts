@@ -175,7 +175,7 @@ export const MODELS: Record<Provider, string[]> = {
   anthropic: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
   openai: ["gpt-5"],
   groq: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
-  gemini: ["gemini-2.5-pro"],
+  gemini: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"],
   "openai-compatible": ["llama3.1"],
 };
 

@@ -5,13 +5,14 @@ import { startWorker } from "@paribeshn/agentos-worker";
 import { ready } from "../lib/db";
 import { armAll } from "../lib/schedules";
 import { BOT_QUEUE } from "./client";
+import { keepGeminiSignatures } from "./gemini";
 import { googleTools } from "./googleTools";
 import { waitOutRateLimits } from "./patience";
 import { teammateTools } from "./tools";
 import { scheduleRun } from "./workflows";
 
 async function main() {
-  globalThis.fetch = waitOutRateLimits();
+  globalThis.fetch = keepGeminiSignatures(waitOutRateLimits());
   await ready(); // create the bothq schema if this is the first start
 
   const worker = await startWorker({
