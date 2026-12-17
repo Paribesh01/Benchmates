@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { gateable, GATEABLE_TOOLS, MODELS, OPTIONAL_TOOLS, type Bot, type Connection, type Provider } from "@/lib/catalog";
+import { accountGates, gateable, GATEABLE_TOOLS, MODELS, OPTIONAL_TOOLS, type Bot, type Connection, type Provider } from "@/lib/catalog";
 import { api, useApi } from "@/lib/client";
 import { Button, ErrorNote, toolLabel } from "../ui";
 
@@ -15,7 +15,12 @@ export function BotForm({ bot, onSaved }: { bot: Bot; onSaved: (b: Bot) => void 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   const { data: conn } = useApi<{ connections: Connection[] }>("/api/connections");
   const accounts = conn?.connections ?? [];
-  const toggle = (k: "tools" | "approval" | "connections", id: string) =>
+  // Giving an account turns its "ask me first" on; untick that below to relax it.
+  const toggleAccount = (name: string) =>
+    setF((s) => s.connections.includes(name)
+      ? { ...s, connections: s.connections.filter((c) => c !== name) }
+      : { ...s, connections: [...s.connections, name], approval: [...new Set([...s.approval, ...accountGates(name)])] });
+  const toggle = (k: "tools" | "approval", id: string) =>
     set(k, f[k].includes(id) ? f[k].filter((x) => x !== id) : [...f[k], id]);
 
   async function save(e: React.FormEvent) {
@@ -81,7 +86,7 @@ export function BotForm({ bot, onSaved }: { bot: Bot; onSaved: (b: Bot) => void 
           <div className="space-y-2">
             {accounts.map((a) => (
               <label key={a.name} className="flex items-center gap-2.5 rounded-lg border border-line bg-panel px-3 py-2 text-sm cursor-pointer">
-                <input type="checkbox" checked={f.connections.includes(a.name)} onChange={() => toggle("connections", a.name)} />
+                <input type="checkbox" checked={f.connections.includes(a.name)} onChange={() => toggleAccount(a.name)} />
                 <span className="font-medium">{a.label}</span>
                 <span className="text-xs text-muted">{a.service} · {a.name}</span>
               </label>
@@ -93,7 +98,7 @@ export function BotForm({ bot, onSaved }: { bot: Bot; onSaved: (b: Bot) => void 
       <fieldset>
         <legend className={label}>Ask me first before…</legend>
         <div className="flex flex-wrap gap-2">
-          {[...GATEABLE_TOOLS, ...f.connections.map((c) => `${c}.*`)].map((t) => {
+          {[...new Set([...GATEABLE_TOOLS, ...f.connections.flatMap(accountGates)])].map((t) => {
             const usable = gateable(f.tools, f.connections).includes(t);
             const on = usable && f.approval.includes(t);
             return (

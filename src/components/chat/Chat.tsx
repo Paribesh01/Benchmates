@@ -1,17 +1,19 @@
 "use client";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { TEMPLATES, type Bot } from "@/lib/catalog";
+import { TEMPLATES, type Bot, type ConnectCardMeta } from "@/lib/catalog";
 import { api, browserTimezone, useApi } from "@/lib/client";
 import { Markdown } from "../Markdown";
 import { Avatar, ErrorNote } from "../ui";
 import { ApprovalCard, type PendingApproval } from "./ApprovalCard";
+import { ConnectCard } from "./ConnectCard";
 import { useRunActivity, type Activity } from "./activity";
 
 interface Message {
   id: string;
   author: "user" | "bot";
   bot_slug: string | null;
-  kind: "chat" | "handoff" | "request" | "scheduled";
+  kind: "chat" | "handoff" | "request" | "scheduled" | "connect";
+  meta: ConnectCardMeta | null;
   label: string | null;
   ikey: string | null;
   content: string;
@@ -30,7 +32,7 @@ const QUICK_STARTS = [
   { label: "Schedule a task", hint: "Every morning, every Friday…", text: "I want to schedule a task.", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" },
   { label: "Remind me about something", hint: "In an hour, tomorrow at 9…", text: "I want you to remind me about something.", icon: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" },
   { label: "Research a topic", hint: "Read the web and brief me", text: "I want you to research a topic.", icon: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4" },
-  { label: "Connect an account", hint: "GitHub, Notion and more", text: "I want to connect one of my accounts so you can use it.", icon: "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" },
+  { label: "Connect an account", hint: "Gmail, Calendar, GitHub and more", text: "I want to connect one of my apps. Which ones can I connect?", icon: "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" },
 ];
 
 export function Chat({ bot, onActivity }: { bot: Bot; onActivity: () => void }) {
@@ -45,6 +47,10 @@ export function Chat({ bot, onActivity }: { bot: Bot; onActivity: () => void }) 
   const liveIds = [...new Set(live.map((m) => m.run_id!))];
   const activity = useRunActivity(liveIds, () => { reload(); onActivity(); });
 
+  // Connect cards sit under the reply of the run that showed them.
+  const cards = data?.messages.filter((m) => m.kind === "connect") ?? [];
+  const runs = new Set(data?.messages.map((m) => m.run_id));
+  const rows = data?.messages.filter((m) => m.kind !== "connect" || !runs.has(m.meta!.run)) ?? [];
   const last = data?.messages.at(-1);
   const lastKey = last && `${last.id}:${last.status}`;
   useEffect(() => {
@@ -95,14 +101,15 @@ export function Chat({ bot, onActivity }: { bot: Bot; onActivity: () => void }) 
           {data?.more && (
             <button onClick={() => setLimit((n) => n + 200)} className="self-center text-xs text-muted hover:text-ink">Show earlier messages</button>
           )}
-          {data?.messages.map((m, i) => (
+          {data && rows.map((m, i) => (
             <Fragment key={m.id}>
-              {day(m.created_at) !== (i > 0 ? day(data.messages[i - 1]!.created_at) : today()) && (
+              {day(m.created_at) !== (i > 0 ? day(rows[i - 1]!.created_at) : today()) && (
                 <p className="self-center text-[11px] text-muted">{day(m.created_at) === today() ? "Today" : day(m.created_at)}</p>
               )}
               <MessageRow m={m} bot={bot} team={team ?? []} activity={m.run_id ? activity[m.run_id] : undefined}
                 approvals={data.approvals.filter((a) => a.run_id === m.run_id)}
                 onDecided={() => { reload(); onActivity(); }}
+                cards={m.run_id ? cards.filter((c) => c.meta!.run === m.run_id) : []}
                 onRetry={m === last && m.ikey?.startsWith("reply:") ? () => retry(m.id) : undefined} />
             </Fragment>
           ))}
@@ -147,10 +154,12 @@ const UserBubble = ({ text, pending }: { text: string; pending?: boolean }) => (
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
-function MessageRow({ m, bot, team, activity, approvals, onDecided, onRetry }: {
-  m: Message; bot: Bot; team: Bot[]; activity?: Activity; approvals: PendingApproval[]; onDecided: () => void; onRetry?: () => void;
+function MessageRow({ m, bot, team, activity, approvals, cards, onDecided, onRetry }: {
+  m: Message; bot: Bot; team: Bot[]; activity?: Activity; approvals: PendingApproval[]; cards: Message[]; onDecided: () => void; onRetry?: () => void;
 }) {
   if (m.author === "user") return <UserBubble text={m.content} />;
+  const connect = (c: Message) => <ConnectCard key={c.id} id={c.id} meta={c.meta!} name={c.label ?? "App"} botName={bot.name} onConnected={onDecided} />;
+  if (m.kind === "connect") return <div className="ml-11">{connect(m)}</div>;
   if (m.kind === "request") return <Request m={m} from={team.find((b) => b.slug === m.bot_slug)} />;
   if (m.kind === "handoff") return <Handoff m={m} target={team.find((b) => b.slug === m.bot_slug)} activity={activity} approvals={approvals} onDecided={onDecided} />;
   return (
@@ -170,6 +179,7 @@ function MessageRow({ m, bot, team, activity, approvals, onDecided, onRetry }: {
         {m.status === "waiting_approval" && approvals.length === 0 && <p className="text-[13px] text-pink">Waiting for an approval…</p>}
         {m.status === "done" && <Markdown text={m.content} className="leading-[1.55]" />}
         {m.status === "failed" && <Failed text={m.content} onRetry={onRetry} />}
+        {m.status !== "running" && cards.map(connect)}
       </div>
     </div>
   );

@@ -9,7 +9,9 @@ function inline(s: string): string {
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
     .replace(/\[([^\]]+)\]\((\/[a-zA-Z0-9\-/]*)\)/g, '<a href="$2">$1</a>') // links inside Bot HQ
-    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>');
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>')
+    // Backslash escapes (\\< \\_ …) outside code; entities were escaped above, so they stay safe.
+    .replace(/<code>.*?<\/code>|\\(&(?:lt|gt|amp|quot);|[_*~#.!-])/g, (all, char?: string) => char ?? all);
 }
 
 export function toHtml(md: string): string {

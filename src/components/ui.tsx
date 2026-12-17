@@ -58,6 +58,14 @@ export const toolLabel: Record<string, string> = {
   update_profile: "Update job",
   use_account: "Use a connected account",
   read_page: "Read a web page",
+  offer_connect: "Connect an app",
+  gmail_search: "Search Gmail",
+  gmail_read: "Read a mail",
+  gmail_draft: "Write a draft",
+  gmail_send: "Send from Gmail",
+  calendar_list: "Check the calendar",
+  calendar_save: "Save a calendar event",
+  calendar_delete: "Delete a calendar event",
 };
 
 /** A stable color per Bot, like the design's colored tiles. */
