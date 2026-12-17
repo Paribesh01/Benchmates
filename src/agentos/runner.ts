@@ -1,7 +1,7 @@
 // Starting Bot runs on AgentOS and keeping chat messages in step with them.
 // Used by the Next.js API routes, the Slack adapter and the worker (handoffs, check-ins).
 import { builtin, defineAgent, type AgentDefinition, type Run } from "@paribeshn/agentos";
-import type { Bot } from "../lib/catalog";
+import { OPTIONAL_TOOLS, type Bot } from "../lib/catalog";
 import { q } from "../lib/db";
 import { agentos, BOT_QUEUE } from "./client";
 import { teammateTools } from "./tools";
@@ -17,6 +17,22 @@ You work as an AI teammate inside the team's workspace ("Bot HQ"). How you work:
 - Some actions need a human's approval first. If one is rejected, don't retry it unchanged; adjust.
 - Never invent facts, links or results of actions you didn't take.`.trim();
 
+/** Spell out what the Bot can and can't do, so it never pretends to have acted. */
+function capabilities(bot: Bot): string {
+  const missing = OPTIONAL_TOOLS.filter((t) => !bot.tools.includes(t.id));
+  const lines = [`Your external tools: ${bot.tools.length ? bot.tools.join(", ") : "none"}.`];
+  if (missing.length)
+    lines.push(
+      `You do NOT have: ${missing.map((t) => `${t.id} (${t.label.toLowerCase()})`).join(", ")}. ` +
+        `If asked to do one of these, say you can't do it yourself, and offer a draft or ask a teammate Bot that can.`,
+    );
+  lines.push(
+    "Only say an action happened (email sent, request made, task done) if a tool call in this conversation " +
+      "actually did it and returned success.",
+  );
+  return lines.join("\n");
+}
+
 /** The AgentOS agent for a Bot. The same definition maps to the same version, so upserting is cheap. */
 export function botAgent(bot: Bot): AgentDefinition {
   return defineAgent({
@@ -24,7 +40,7 @@ export function botAgent(bot: Bot): AgentDefinition {
     queue: BOT_QUEUE,
     provider: bot.provider,
     model: bot.model,
-    system: `You are ${bot.name}${bot.role ? ` (${bot.role})` : ""}.\n\nYour job:\n${bot.job}\n\n${TEAMMATE_RULES}`,
+    system: `You are ${bot.name}${bot.role ? ` (${bot.role})` : ""}.\n\nYour job:\n${bot.job}\n\n${TEAMMATE_RULES}\n\n${capabilities(bot)}`,
     tools: [...teammateTools, ...bot.tools.map((t) => builtin(t))],
     approval: { require: bot.approval, timeoutMs: 3 * 24 * 60 * 60_000 },
     maxSteps: 16,
