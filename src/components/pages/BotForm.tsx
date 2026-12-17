@@ -10,6 +10,7 @@ const CHECKINS = [
   { v: "60", label: "Every hour" },
   { v: "240", label: "Every 4 hours" },
   { v: "1440", label: "Once a day" },
+  { v: "10080", label: "Once a week" },
 ];
 
 /** Create a Bot (optionally from ?template=) or edit an existing one. */

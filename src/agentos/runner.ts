@@ -54,7 +54,7 @@ What a Bot can have:
 - Always on: memory, a task list, and asking other Bots for help.
 - Approval gates (only for tools it has, plus ask_bot/create_task): ${GATEABLE_TOOLS.join(", ")}. Default: gate send_email
   and http_request when the Bot has them.
-- Check-ins: every 60, 240 or 1440 minutes, or off (default off unless the job is about follow-ups or monitoring).
+- Check-ins: every 60 (hourly), 240, 1440 (daily) or 10080 (weekly) minutes, or off (default off unless the job is about follow-ups or monitoring).
 
 Examples of Bots others hired: ${TEMPLATES.map((t) => `${t.emoji} ${t.name} (${t.role})`).join(", ")}.
 Never claim a Bot was created or changed unless the tool call returned success.`.trim();

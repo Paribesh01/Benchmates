@@ -84,6 +84,7 @@ export function HomeView() {
 }
 
 export function fmtMinutes(m: number): string {
+  if (m % 10080 === 0) return m === 10080 ? "week" : `${m / 10080}w`;
   if (m % 1440 === 0) return `${m / 1440}d`;
   if (m % 60 === 0) return `${m / 60}h`;
   return `${m}m`;
