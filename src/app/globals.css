@@ -33,6 +33,9 @@ body {
 .prose-bot code { font-family: var(--font-mono); font-size: 0.85em; background: #f0efeb; padding: 0.1rem 0.3rem; border-radius: 4px; }
 .prose-bot pre { background: #f0efeb; padding: 0.6rem 0.8rem; border-radius: 8px; overflow-x: auto; margin: 0.5rem 0; }
 .prose-bot pre code { background: none; padding: 0; }
+.prose-bot table { border-collapse: collapse; margin: 0.5rem 0; font-size: 0.95em; }
+.prose-bot th, .prose-bot td { border: 1px solid var(--color-line); padding: 0.35rem 0.6rem; text-align: left; vertical-align: top; }
+.prose-bot th { background: #f3f2ee; font-weight: 600; }
 .prose-bot h1, .prose-bot h2, .prose-bot h3 { font-weight: 600; margin: 0.6rem 0 0.25rem; }
 
 @keyframes pulse-dot { 0%, 100% { opacity: 0.3 } 50% { opacity: 1 } }

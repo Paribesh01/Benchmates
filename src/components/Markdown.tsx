@@ -25,8 +25,28 @@ export function toHtml(md: string): string {
       if (list) out.push(`</${list}>`);
       list = null;
     };
+    let table: string[][] | null = null;
+    const flushTable = () => {
+      if (!table) return;
+      const [head, ...rows] = table;
+      const cells = (r: string[], tag: string) => r.map((c) => `<${tag}>${inline(c)}</${tag}>`).join("");
+      const hasHead = head!.some((c) => c.trim());
+      out.push(
+        `<table>${hasHead ? `<thead><tr>${cells(head!, "th")}</tr></thead>` : ""}<tbody>${(hasHead ? rows : table)
+          .map((r) => `<tr>${cells(r, "td")}</tr>`)
+          .join("")}</tbody></table>`,
+      );
+      table = null;
+    };
     for (const raw of block.split("\n")) {
       const line = raw.trimEnd();
+      if (/^\s*\|.*\|\s*$/.test(line)) {
+        close();
+        if (/^\s*\|[\s:|-]+\|\s*$/.test(line)) continue; // |---|---| separator row
+        (table ??= []).push(line.trim().slice(1, -1).split("|").map((c) => c.trim()));
+        continue;
+      }
+      flushTable();
       const ul = line.match(/^\s*[-*•]\s+(.*)$/);
       const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
       const h = line.match(/^(#{1,3})\s+(.*)$/);
@@ -45,6 +65,7 @@ export function toHtml(md: string): string {
       }
     }
     close();
+    flushTable();
   });
   return out.join("");
 }
