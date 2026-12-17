@@ -1,11 +1,15 @@
 import { gateable, MODELS, OPTIONAL_TOOLS, type Provider } from "./catalog";
+import { defaultModel } from "./providers";
 
 const PROVIDERS = Object.keys(MODELS) as Provider[];
 const TOOL_IDS = new Set(OPTIONAL_TOOLS.map((t) => t.id));
 
+export type BotInput = ReturnType<typeof cleanBotInput>;
+
 export function cleanBotInput(body: Record<string, unknown>) {
   const str = (k: string, max = 4000) => (typeof body[k] === "string" ? (body[k] as string).trim().slice(0, max) : "");
-  const provider = PROVIDERS.includes(body.provider as Provider) ? (body.provider as Provider) : "anthropic";
+  const fallback = defaultModel();
+  const provider = PROVIDERS.includes(body.provider as Provider) ? (body.provider as Provider) : fallback.provider;
   const tools = Array.isArray(body.tools) ? (body.tools as string[]).filter((t) => TOOL_IDS.has(t)) : [];
   const allowed = gateable(tools);
   const approval = Array.isArray(body.approval) ? (body.approval as string[]).filter((t) => allowed.includes(t)) : [];
