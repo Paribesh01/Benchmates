@@ -9,10 +9,12 @@ export function waitOutRateLimits(real: typeof fetch = globalThis.fetch): typeof
     for (let i = 1; ; i++) {
       const res = await real(input, init);
       if (res.status !== 429 || i >= TRIES || !url.endsWith("/chat/completions")) return res;
-      const asked = Number(res.headers.get("retry-after"));
+      // Groq and others say how long in a header, Gemini in the body.
+      const text = await res.clone().text();
+      if (/PerDay/.test(text)) return res; // Gemini's daily limit
+      const asked = Number(res.headers.get("retry-after")) || Number(/"retryDelay":\s*"([\d.]+)s"/.exec(text)?.[1]);
       const seconds = asked > 0 ? asked : 10 * i;
       if (seconds > MAX_WAIT_S) return res; // a daily limit: waiting won't help
-      await res.body?.cancel();
       console.log(`rate limited by ${new URL(url).host}, waiting ${seconds}s`);
       await new Promise<void>((resolve, reject) => {
         const stop = () => { clearTimeout(t); reject(init!.signal!.reason); };

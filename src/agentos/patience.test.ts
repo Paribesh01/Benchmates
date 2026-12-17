@@ -10,6 +10,11 @@ test("waits as asked, then returns the answer; other calls and long limits pass 
   const f = waitOutRateLimits(async () => (++calls === 1 ? limited("0.01") : new Response("ok")));
   assert.equal(await (await f(LLM, {})).text(), "ok");
   assert.equal(calls, 2);
+  let n = 0;
+  const gemini = waitOutRateLimits(async () => (++n === 1 ? new Response('{"retryDelay": "0.01s"}', { status: 429 }) : new Response("ok")));
+  assert.equal(await (await gemini(LLM)).text(), "ok");
+  const daily = async () => new Response('{"quotaId": "GenerateRequestsPerDayPerProject", "retryDelay": "5s"}', { status: 429 });
+  assert.equal((await waitOutRateLimits(daily)(LLM)).status, 429);
   assert.equal((await waitOutRateLimits(async () => limited("3600"))(LLM)).status, 429);
   assert.equal((await waitOutRateLimits(async () => limited("0.01"))("https://other.test/")).status, 429);
 });

@@ -86,6 +86,7 @@ Mention the app with an optional Bot slug, for example `@Bot HQ sales-outbound: 
 | `LLM provider "anthropic" is not configured` | No model key in `.env` for the worker |
 | `connect ECONNREFUSED ...:5544` | AgentOS isn't up, or it was started without `docker-compose.expose.yml` |
 | A bot says web search or email isn't set up | `TAVILY_API_KEY`, or `RESEND_API_KEY` + `EMAIL_FROM`, is missing in `.env`. It can still read web pages. |
+| "Today's free limit … is used up" | Pick another model in the bot's Settings, or put another provider's key in `.env` and restart both processes. Bots whose provider has no key use the one that has. |
 | Replies take up to a minute | The LLM plan's tokens-per-minute limit (8,000 on Groq's free tier). The worker waits and continues. |
 
 ## Not built (compared with Grok Bot)

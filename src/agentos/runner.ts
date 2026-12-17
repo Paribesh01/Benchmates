@@ -4,7 +4,7 @@ import { builtin, defineAgent, mcp, type AgentDefinition, type Run } from "@pari
 import { grantAccount } from "../lib/bots";
 import { gateable, isGoogle, OPTIONAL_TOOLS, type Bot, type Connection, type Schedule } from "../lib/catalog";
 import { q } from "../lib/db";
-import { missingKeys } from "../lib/providers";
+import { configuredProviders, defaultModel, missingKeys } from "../lib/providers";
 import { getSchedule, timezone } from "../lib/schedules";
 import { describeWhen, formatAt, localParts } from "../lib/when";
 import { agentos, BOT_QUEUE } from "./client";
@@ -62,13 +62,15 @@ function capabilities(bot: Bot): string {
 
 /** The AgentOS agent for a Bot. The same definition maps to the same version, so upserting is cheap. */
 export async function botAgent(bot: Bot): Promise<AgentDefinition> {
+  // A key was swapped in .env: use the provider that has one rather than fail.
+  const { provider, model } = configuredProviders().includes(bot.provider) ? bot : defaultModel();
   const tools = usableTools(bot);
   const job = bot.job || "(Not defined yet. Find out from the user what they want you to own, then save it with update_profile.)";
   return defineAgent({
     name: `bot-${bot.slug}`,
     queue: BOT_QUEUE,
-    provider: bot.provider,
-    model: bot.model,
+    provider,
+    model,
     system: `You are ${bot.name}${bot.role ? ` (${bot.role})` : ""}.\n\nYour job:\n${job}\n\n${TEAMMATE_RULES}\n\n${capabilities(bot)}`,
     tools: [
       ...teammateTools,
@@ -288,6 +290,8 @@ const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 
 /** Provider errors arrive as raw JSON; say what happened instead. */
 function plainError(message: string): string {
+  if (/\b429\b/.test(message) && /per ?day/i.test(message))
+    return "Today's free limit for this AI model is used up. Pick another model in Settings, or try again later.";
   if (/\b429\b|rate.?limit/i.test(message)) return "The AI provider's rate limit was reached. Wait a minute, then try again.";
   const inner = /"message"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(message)?.[1];
   return (inner?.replace(/\\(.)/g, "$1") ?? message).slice(0, 400);
