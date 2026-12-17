@@ -1,15 +1,15 @@
 // Starting Bot runs on AgentOS and keeping chat messages in step with them.
 // Used by the Next.js API routes, the Slack adapter and the worker (handoffs, routines).
 import { builtin, defineAgent, mcp, type AgentDefinition, type Run } from "@paribeshn/agentos";
-import { gateable, OPTIONAL_TOOLS, SERVICES, type Bot, type Schedule } from "../lib/catalog";
+import { grantAccount } from "../lib/bots";
+import { gateable, isGoogle, OPTIONAL_TOOLS, type Bot, type Connection, type Schedule } from "../lib/catalog";
 import { q } from "../lib/db";
 import { missingKeys } from "../lib/providers";
 import { getSchedule, timezone } from "../lib/schedules";
 import { describeWhen, formatAt, localParts } from "../lib/when";
 import { agentos, BOT_QUEUE } from "./client";
+import { googleToolsFor } from "./googleTools";
 import { teammateTools } from "./tools";
-
-const connectable = SERVICES.filter((s) => s.id !== "google").map((s) => s.name);
 
 const TEAMMATE_RULES = `
 You work as an AI teammate. You have one ongoing chat with the user, like a direct message with a colleague. How you work:
@@ -21,9 +21,9 @@ You work as an AI teammate. You have one ongoing chat with the user, like a dire
   missing, ask one short question first; otherwise just set it up and say when it next runs. Change one with
   schedule_task + replaces, stop one with cancel_schedule. Never say something is scheduled unless the tool returned it.
 - Tasks: keep your own list of open work with create_task / list_tasks / update_task.
-- Accounts (GitHub, Notion, …): if the user wants one that is in "Other connected accounts", call use_account.
-  If it isn't connected yet, it can be added on [Connections](/connections): ${connectable.join(", ")}.
-  Google (Gmail, Calendar) can't be connected yet: say so, don't send them to set it up.
+- Apps and accounts (Gmail, Google Calendar, GitHub, Notion, others): if you need one that is in "Other connected
+  accounts", call use_account. If it isn't connected yet, call offer_connect: it shows a card with a Connect button
+  right here in the chat. If the user doesn't say which app, ask. Never ask for passwords, keys or tokens in the chat.
 - Teammates: other Bots are listed in the roster. Hand specialised work to them with ask_bot, and say you did.
 - Some actions need the user's approval first. If one is rejected, don't retry it unchanged; adjust.
 - Never invent facts, links or results of actions you didn't take.`.trim();
@@ -47,9 +47,10 @@ function capabilities(bot: Bot): string {
         })
         .join(", ")}. If asked to do one of these, say so plainly, and offer what you can do instead.`,
     );
-  if (bot.connections.length)
+  const mcpAccounts = bot.connections.filter((c) => !isGoogle(c));
+  if (mcpAccounts.length)
     lines.push(
-      `Connected accounts you can use: ${bot.connections.join(", ")}. Their tools are named <account>__<tool>. ` +
+      `Connected accounts you can use: ${mcpAccounts.join(", ")}. Their tools are named <account>__<tool>. ` +
         `Use them when the job needs that account's data or actions.`,
     );
   lines.push(
@@ -60,7 +61,7 @@ function capabilities(bot: Bot): string {
 }
 
 /** The AgentOS agent for a Bot. The same definition maps to the same version, so upserting is cheap. */
-export function botAgent(bot: Bot): AgentDefinition {
+export async function botAgent(bot: Bot): Promise<AgentDefinition> {
   const tools = usableTools(bot);
   const job = bot.job || "(Not defined yet. Find out from the user what they want you to own, then save it with update_profile.)";
   return defineAgent({
@@ -72,7 +73,8 @@ export function botAgent(bot: Bot): AgentDefinition {
     tools: [
       ...teammateTools,
       ...tools.map((t) => builtin(t)),
-      ...bot.connections.filter((c) => !c.startsWith("google")).map((c) => mcp(c)),
+      ...(await googleToolsFor(bot)),
+      ...bot.connections.filter((c) => !isGoogle(c)).map((c) => mcp(c)),
     ],
     approval: {
       require: ["use_account", ...bot.approval.filter((a) => gateable(tools, bot.connections).includes(a))],
@@ -102,13 +104,13 @@ async function context(bot: Bot): Promise<string> {
       `SELECT slug, name, role FROM bothq.bots WHERE slug <> $1 ORDER BY created_at`,
       [bot.slug],
     ),
-    q<{ name: string; service: string; label: string; meta: { tools?: string[] } }>(
-      `SELECT name, service, label, meta FROM bothq.connections ORDER BY created_at`,
+    q<{ name: string; service: string; label: string; meta: Connection["meta"]; status: string }>(
+      `SELECT name, service, label, meta, status FROM bothq.connections ORDER BY created_at`,
     ),
     timezone(),
   ]);
   const account = (a: (typeof accounts)[number]) =>
-    `- ${a.name}: ${a.label} (${a.service}${a.meta.tools ? `, ${a.meta.tools.length} tools` : ""})`;
+    `- ${a.name}: ${a.label} (${a.service}${a.meta.features ? `: ${a.meta.features.join(", ")}` : ""}${a.status === "error" ? "; access expired, use offer_connect" : ""})`;
   const list = (items: string[], none: string) => (items.length ? items.join("\n") : none);
   const now = new Date();
   const { year } = localParts(now, tz);
@@ -171,7 +173,7 @@ async function transcript(chatId: string, bot: Bot): Promise<string> {
 
 async function start(bot: Bot, prompt: string, extra: { threadId: string; depth?: number; scheduled?: boolean }, ikey?: string): Promise<Run> {
   const client = agentos();
-  const agent = await client.agents.upsert(botAgent(bot));
+  const agent = await client.agents.upsert(await botAgent(bot));
   return client.runs.start(
     agent.id,
     { prompt, botSlug: bot.slug, ...extra },
@@ -205,8 +207,35 @@ export async function retryReply(bot: Bot, messageId: string): Promise<{ runId: 
   return gone ? reply(bot, chat) : null;
 }
 
-async function reply(bot: Bot, chat: string): Promise<{ runId: string }> {
-  const prompt = `${await context(bot)}\n\n## Chat\n${await transcript(chat, bot)}\n\nReply to the User's latest message only.`;
+/** The user finished a Connect card: give that Bot the account and let it carry on. Returns the Bot's slug. */
+export async function cardConnected(cardId: string, account: Connection): Promise<string | null> {
+  const [card] = await q<{ thread_id: string; bot_slug: string; label: string }>(
+    `UPDATE bothq.messages SET meta = (meta - 'error') || jsonb_build_object('connected', $2::text, 'label', $3::text),
+            content = '[The user connected ' || label || ' with your card: ' || $3 || ' (' || $2 || ')]'
+      WHERE id = $1 AND kind = 'connect' AND NOT meta ? 'connected' RETURNING thread_id, bot_slug, label`,
+    [cardId, account.name, account.label],
+  );
+  const bot = card && (await getBot(card.bot_slug));
+  if (!bot) return null;
+  await reply(
+    await grantAccount(bot, account.name), card.thread_id,
+    `The User just connected ${card.label} (${account.label}) with your card, and you can use it now. If they asked for ` +
+      `something that needed it, do that. Otherwise say it's connected and suggest one or two things you can do with it.`,
+  );
+  return bot.slug;
+}
+
+/** The sign-in behind a card didn't work: say why on the card. */
+export async function cardFailed(cardId: string, error: string): Promise<string | null> {
+  const [card] = await q<{ bot_slug: string }>(
+    `UPDATE bothq.messages SET meta = meta || jsonb_build_object('error', $2::text) WHERE id = $1 AND kind = 'connect' RETURNING bot_slug`,
+    [cardId, error.slice(0, 300)],
+  );
+  return card?.bot_slug ?? null;
+}
+
+async function reply(bot: Bot, chat: string, task = "Reply to the User's latest message only."): Promise<{ runId: string }> {
+  const prompt = `${await context(bot)}\n\n## Chat\n${await transcript(chat, bot)}\n\n${task}`;
   const run = await start(bot, prompt, { threadId: chat });
   await placeholder(chat, bot.slug, run.id, "chat", `reply:${run.id}`);
   return { runId: run.id };

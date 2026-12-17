@@ -1,6 +1,6 @@
 // Creating and changing Bots, shared by the API and the Bots' own tools.
 import { cleanBotInput, type BotInput } from "./botInput";
-import { CHECKIN, OPTIONAL_TOOLS, slugify, TEMPLATES, type Bot } from "./catalog";
+import { accountGates, CHECKIN, OPTIONAL_TOOLS, slugify, TEMPLATES, type Bot } from "./catalog";
 import { agentos } from "../agentos/client";
 import { q } from "./db";
 import { createSchedule, timezone } from "./schedules";
@@ -67,6 +67,12 @@ export async function updateBot(old: Bot, patch: Record<string, unknown>): Promi
     [old.slug, b.name || old.name, b.emoji, b.role, b.job || old.job, b.provider, b.model, b.tools, b.approval, b.connections],
   );
   return bot!;
+}
+
+/** Let a Bot use an account, asking first before its actions until the user relaxes that in Settings. */
+export async function grantAccount(bot: Bot, name: string): Promise<Bot> {
+  if (bot.connections.includes(name)) return bot;
+  return updateBot(bot, { connections: [...bot.connections, name], approval: [...bot.approval, ...accountGates(name)] });
 }
 
 /** Remove a Bot with its chat, memory and schedules, and stop what it was doing or waiting to do. */

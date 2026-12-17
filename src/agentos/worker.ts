@@ -5,6 +5,7 @@ import { startWorker } from "@paribeshn/agentos-worker";
 import { ready } from "../lib/db";
 import { armAll } from "../lib/schedules";
 import { BOT_QUEUE } from "./client";
+import { googleTools } from "./googleTools";
 import { waitOutRateLimits } from "./patience";
 import { teammateTools } from "./tools";
 import { scheduleRun } from "./workflows";
@@ -15,7 +16,7 @@ async function main() {
 
   const worker = await startWorker({
     queues: [BOT_QUEUE],
-    tools: teammateTools,
+    tools: [...teammateTools, ...googleTools],
     workflows: [scheduleRun],
     // Handoffs (ask_bot) hold a slot while the other Bot works, so leave headroom.
     concurrency: 12,

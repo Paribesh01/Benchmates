@@ -5,6 +5,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { slugify, type Connection, type Service } from "./catalog";
 import { q } from "./db";
+import { revokeGoogle } from "./google";
 
 async function agentosApi<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const res = await fetch(`${process.env.AGENTOS_URL ?? "http://localhost:4000"}${path}`, {
@@ -75,7 +76,7 @@ function mcpSpec(service: Service["id"], f: Record<string, string>): McpSpec {
         urlOrCommand: url,
         auth: m ? { headers: { [m[1]!]: m[2]! } } : undefined,
         label: f.name?.trim() || new URL(url).hostname,
-        base: name || "mcp",
+        base: !name ? "mcp" : name.startsWith("google") ? `mcp-${name}` : name, // google-… is for Google sign-ins
       };
     }
     default:
@@ -127,7 +128,10 @@ export async function connectMcp(service: Service["id"], fields: Record<string, 
 }
 
 export async function removeConnection(name: string): Promise<void> {
-  const [row] = await q<{ service: string }>(`DELETE FROM bothq.connections WHERE name = $1 RETURNING service`, [name]);
+  const [row] = await q<{ service: string; secret: string | null }>(
+    `DELETE FROM bothq.connections WHERE name = $1 RETURNING service, secret`, [name],
+  );
+  if (row?.service === "google" && row.secret) await revokeGoogle(row.secret);
   await q(`UPDATE bothq.bots SET connections = array_remove(connections, $1),
                   approval = ARRAY(SELECT a FROM unnest(approval) a WHERE a <> $1 || '.*')`, [name]);
   if (row && row.service !== "google") {

@@ -19,6 +19,33 @@ export interface Bot {
   created_at: string;
 }
 
+export type GoogleFeature = "gmail" | "calendar";
+
+/** What the Connect card in a chat can offer. */
+export const CONNECTABLE = [
+  { id: "gmail", name: "Gmail", icon: "📬", blurb: "Read and search mail, write drafts. Sending asks you first.", service: "google" },
+  { id: "calendar", name: "Google Calendar", icon: "📅", blurb: "See your events. Adding or changing one asks you first.", service: "google" },
+  { id: "github", name: "GitHub", icon: "🐙", blurb: "Issues, pull requests, repositories and code search.", service: "github" },
+  { id: "notion", name: "Notion", icon: "📝", blurb: "Search, read and update pages and databases.", service: "notion" },
+  { id: "other", name: "Another app", icon: "🔌", blurb: "Any app with a remote MCP server.", service: "mcp" },
+] as const satisfies Array<{ id: string; name: string; icon: string; blurb: string; service: Service["id"] }>;
+
+export type ConnectableId = (typeof CONNECTABLE)[number]["id"];
+
+/** Stored on the chat message that shows a Connect card. */
+export interface ConnectCardMeta {
+  run: string;
+  app: ConnectableId;
+  fields?: Record<string, string>;
+  connected?: string;
+  label?: string;
+  error?: string;
+}
+
+/** Google actions that change something outside: behind an approval unless the user turns that off. */
+export const GOOGLE_GATED = ["gmail_send", "calendar_save", "calendar_delete"];
+export const isGoogle = (connection: string) => connection.startsWith("google-");
+
 /** Services the team can connect. Google uses OAuth; the others become MCP servers in AgentOS. */
 export interface Service {
   id: "google" | "github" | "notion" | "mcp";
@@ -85,7 +112,7 @@ export interface Connection {
   label: string;
   status: "connected" | "error";
   error: string | null;
-  meta: { tools?: string[]; scopes?: string[] };
+  meta: { tools?: string[]; features?: GoogleFeature[] };
   created_at: string;
   bots?: string[];
 }
@@ -126,17 +153,21 @@ export const TEAMMATE_TOOLS = [
   "cancel_schedule",
   "update_profile",
   "use_account",
+  "offer_connect",
   "read_page",
 ] as const;
 
 /** Tools a human can put behind an approval gate. */
 export const GATEABLE_TOOLS = ["send_email", "http_request", "ask_bot", "create_task"];
 
+/** What to ask about for an account: any action in it, or for Google just the ones that change something. */
+export const accountGates = (c: string) => (isGoogle(c) ? GOOGLE_GATED : [`${c}.*`]);
+
 /** A gate only means something for a tool the Bot has (teammate tools are always on). */
 export function gateable(tools: string[], connections: string[] = []): string[] {
   return [
     ...GATEABLE_TOOLS.filter((t) => tools.includes(t) || (TEAMMATE_TOOLS as readonly string[]).includes(t)),
-    ...connections.map((c) => `${c}.*`), // "ask before any action in this account"
+    ...connections.flatMap(accountGates).filter((g, i, all) => all.indexOf(g) === i),
   ];
 }
 

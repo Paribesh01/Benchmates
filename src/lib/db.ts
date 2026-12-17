@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS bothq.messages (
   thread_id  uuid NOT NULL REFERENCES bothq.threads(id) ON DELETE CASCADE,
   author     text NOT NULL,                          -- user | bot
   bot_slug   text,
-  kind       text NOT NULL DEFAULT 'chat',           -- chat | handoff | request | scheduled
+  kind       text NOT NULL DEFAULT 'chat',           -- chat | handoff | request | scheduled | connect
   content    text NOT NULL DEFAULT '',
   run_id     uuid,
   status     text NOT NULL DEFAULT 'done',           -- done | running | waiting_approval | failed
@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS bothq.slack_threads (
 );
 
 ALTER TABLE bothq.messages ADD COLUMN IF NOT EXISTS label text; -- title of the routine that wrote it
+ALTER TABLE bothq.messages ADD COLUMN IF NOT EXISTS meta jsonb;   -- ConnectCardMeta, for kind connect
 ALTER TABLE bothq.threads ADD COLUMN IF NOT EXISTS read_at timestamptz NOT NULL DEFAULT now();
 
 -- One Bot, one chat. Runs once: older versions had many threads per Bot, which start over.
