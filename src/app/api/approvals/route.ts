@@ -10,7 +10,7 @@ export const GET = handle(async () => {
     created_at: string;
     expires_at: string | null;
     agent_name: string | null;
-    run_input: { botSlug?: string; threadId?: string } | null;
+    run_input: { botSlug?: string } | null;
   }>;
   // Only approvals for Bot HQ runs.
   return json(
@@ -24,7 +24,6 @@ export const GET = handle(async () => {
         createdAt: r.created_at,
         expiresAt: r.expires_at,
         botSlug: r.run_input!.botSlug,
-        threadId: r.run_input!.threadId ?? null,
       })),
   );
 });

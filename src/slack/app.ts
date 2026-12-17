@@ -1,10 +1,10 @@
 // Optional: talk to your Bots from Slack (Socket Mode, no public URL needed).
 //   npm run slack
 // Mention the app, optionally naming a Bot first:  "@Bot HQ sales-outbound: research Acme"
-// Without a name, SLACK_DEFAULT_BOT answers. Each Slack thread maps to one Bot HQ thread,
-// so the Bot keeps the conversation context, and approvals link back to Bot HQ.
+// Without a name, SLACK_DEFAULT_BOT answers. A Slack thread stays with its Bot, and the messages land in
+// that Bot's one chat in the app, where approvals are given.
 import { App } from "@slack/bolt";
-import { getBot, replyInThread, waitForRun } from "../agentos/runner";
+import { getBot, sendToBot, waitForRun } from "../agentos/runner";
 import { q, ready } from "../lib/db";
 
 const appUrl = process.env.APP_URL ?? "http://localhost:3000";
@@ -27,10 +27,9 @@ async function pickBot(text: string) {
 async function handle(channel: string, threadTs: string, raw: string, say: (m: { text: string; thread_ts: string }) => Promise<unknown>) {
   const text = raw.replace(/<@[A-Z0-9]+>/g, "").trim();
   if (!text) return;
-  const external = `slack:${channel}:${threadTs}`;
-  const existing = await q<{ id: string; bot_slug: string }>(`SELECT id, bot_slug FROM bothq.threads WHERE external_id = $1`, [external]);
-  let threadId = existing[0]?.id;
-  let bot = existing[0] ? await getBot(existing[0].bot_slug) : null;
+  const key = `${channel}:${threadTs}`;
+  const [known] = await q<{ bot_slug: string }>(`SELECT bot_slug FROM bothq.slack_threads WHERE key = $1`, [key]);
+  let bot = known ? await getBot(known.bot_slug) : null;
   let body = text;
   if (!bot) {
     const picked = await pickBot(text);
@@ -40,14 +39,10 @@ async function handle(channel: string, threadTs: string, raw: string, say: (m: {
     }
     bot = picked.bot;
     body = picked.text;
-    const [t] = await q<{ id: string }>(
-      `INSERT INTO bothq.threads (bot_slug, title, kind, external_id) VALUES ($1, $2, 'slack', $3) RETURNING id`,
-      [bot.slug, `Slack: ${body.slice(0, 60)}`, external],
-    );
-    threadId = t!.id;
+    await q(`INSERT INTO bothq.slack_threads (key, bot_slug) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`, [key, bot.slug]);
   }
-  await q(`INSERT INTO bothq.messages (thread_id, author, content) VALUES ($1, 'user', $2)`, [threadId, body]);
-  const { runId } = await replyInThread(bot, threadId!);
+  if (!body) return;
+  const { runId } = await sendToBot(bot, body);
 
   let warned = false;
   const deadline = Date.now() + 3 * 24 * 3600_000;
@@ -59,7 +54,7 @@ async function handle(channel: string, threadTs: string, raw: string, say: (m: {
     }
     if (r.text.includes("waiting_approval") && !warned) {
       warned = true;
-      await say({ text: `${bot.emoji} ${bot.name} needs an approval before continuing: ${appUrl}/bots/${bot.slug}/${threadId}`, thread_ts: threadTs });
+      await say({ text: `${bot.emoji} ${bot.name} needs an approval before continuing: ${appUrl}/bots/${bot.slug}`, thread_ts: threadTs });
     }
     if (Date.now() > deadline) return;
   }

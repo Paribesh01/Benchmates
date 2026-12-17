@@ -1,32 +1,27 @@
 import { getBot } from "@/agentos/runner";
-import { ensureBuilder, updateBot } from "@/lib/bots";
-import { BUILDER_SLUG } from "@/lib/catalog";
+import { removeBot, updateBot } from "@/lib/bots";
 import { q } from "@/lib/db";
 import { handle, json, type Ctx } from "@/lib/http";
 
 export const GET = handle(async (_req: Request, { params }: Ctx<"slug">) => {
   const { slug } = await params;
-  if (slug === BUILDER_SLUG) await ensureBuilder();
   const bot = await getBot(slug);
   if (!bot) return json({ error: "not found" }, 404);
-  const [threads, memories, tasks] = await Promise.all([
-    q(`SELECT id, title, kind, updated_at FROM bothq.threads WHERE bot_slug = $1 ORDER BY updated_at DESC LIMIT 50`, [slug]),
+  const [memories, tasks, schedules] = await Promise.all([
     q(`SELECT id, content, created_at FROM bothq.memories WHERE bot_slug = $1 ORDER BY created_at DESC`, [slug]),
-    q(`SELECT id, title, detail, status, due, created_at FROM bothq.tasks WHERE bot_slug = $1 ORDER BY status, created_at DESC LIMIT 100`, [slug]),
+    q(`SELECT id, title, detail, status, due, created_at FROM bothq.tasks WHERE bot_slug = $1 ORDER BY status DESC, created_at DESC LIMIT 100`, [slug]),
+    q(`SELECT * FROM bothq.schedules WHERE bot_slug = $1 AND status = 'active' ORDER BY next_at`, [slug]),
   ]);
-  return json({ bot, threads, memories, tasks });
+  return json({ bot, memories, tasks, schedules });
 });
 
 export const PATCH = handle(async (req: Request, { params }: Ctx<"slug">) => {
-  const { slug } = await params;
-  const old = await getBot(slug);
+  const old = await getBot((await params).slug);
   if (!old) return json({ error: "not found" }, 404);
   return json(await updateBot(old, await req.json()));
 });
 
 export const DELETE = handle(async (_req: Request, { params }: Ctx<"slug">) => {
-  const { slug } = await params;
-  if (slug === BUILDER_SLUG) return json({ error: "the Bot Builder can't be removed" }, 400);
-  await q(`DELETE FROM bothq.bots WHERE slug = $1`, [slug]); // check-in loops stop: the Bot is gone
+  await removeBot((await params).slug);
   return json({ ok: true });
 });

@@ -1,5 +1,7 @@
 // Pure data shared by the browser and the server: the tool catalog and the Bot marketplace.
 
+import type { When } from "./when";
+
 export type Provider = "anthropic" | "openai" | "groq" | "gemini" | "openai-compatible";
 
 export interface Bot {
@@ -13,9 +15,6 @@ export interface Bot {
   tools: string[];
   approval: string[];
   template: string | null;
-  checkin_minutes: number | null;
-  checkin_gen: number;
-  system: boolean;
   connections: string[];
   created_at: string;
 }
@@ -91,13 +90,28 @@ export interface Connection {
   bots?: string[];
 }
 
-/** Slug of the built-in Bot that creates other Bots by chatting. */
-export const BUILDER_SLUG = "builder";
+/** Work a Bot does on its own, at a set time. */
+export interface Schedule {
+  id: string;
+  bot_slug: string;
+  title: string;
+  instruction: string;
+  spec: When;
+  timezone: string;
+  next_at: string | null;
+  last_at: string | null;
+  status: "active" | "done" | "cancelled";
+}
+
+/** What a Bot does on a check-in, a routine some marketplace Bots come with. (Used in SQL: no quotes.) */
+export const CHECKIN =
+  "Look at your job, memory and open tasks. If something useful can be moved forward now, do it with your tools and " +
+  "report in 2-5 bullets what you did and what needs a human. If nothing needs attention, reply exactly: Nothing new.";
 
 /** Tools a bot can be given. Teammate tools (memory, tasks, handoff) are always on. */
 export const OPTIONAL_TOOLS: Array<{ id: string; label: string; help: string; risky?: boolean }> = [
   { id: "web_search", label: "Web search", help: "Search the web (needs TAVILY_API_KEY on the worker)." },
-  { id: "http_request", label: "HTTP requests", help: "Call APIs and read web pages.", risky: true },
+  { id: "http_request", label: "HTTP requests", help: "Call APIs and send data to other services.", risky: true },
   { id: "send_email", label: "Send email", help: "Send email (needs RESEND_API_KEY + EMAIL_FROM).", risky: true },
 ];
 
@@ -108,6 +122,11 @@ export const TEAMMATE_TOOLS = [
   "list_tasks",
   "update_task",
   "ask_bot",
+  "schedule_task",
+  "cancel_schedule",
+  "update_profile",
+  "use_account",
+  "read_page",
 ] as const;
 
 /** Tools a human can put behind an approval gate. */

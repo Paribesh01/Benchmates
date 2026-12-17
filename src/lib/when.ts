@@ -160,3 +160,11 @@ export function formatAt(at: string | Date, tz: string): string {
     timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   });
 }
+
+/** "Fri 09:00", or "Jan 4" when it's over a week away. */
+export function shortAt(at: string | Date, tz: string): string {
+  const soon = new Date(at).getTime() - Date.now() < 7 * 86_400_000;
+  return new Date(at).toLocaleString("en-US", soon
+    ? { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
+    : { timeZone: tz, month: "short", day: "numeric" });
+}

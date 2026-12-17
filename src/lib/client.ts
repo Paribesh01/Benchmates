@@ -51,3 +51,5 @@ export function timeAgo(iso: string): string {
   if (s < 86400) return `${Math.round(s / 3600)}h ago`;
   return `${Math.round(s / 86400)}d ago`;
 }
+
+export const browserTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;

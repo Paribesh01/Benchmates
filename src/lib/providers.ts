@@ -18,3 +18,13 @@ export function defaultModel(): { provider: Provider; model: string } {
   const provider = configuredProviders()[0] ?? "anthropic";
   return { provider, model: MODELS[provider][0]! };
 }
+
+/** Built-in tools only work with their service's key; without it the Bot isn't given the tool. */
+const TOOL_KEYS: Record<string, string[]> = {
+  web_search: ["TAVILY_API_KEY"],
+  send_email: ["RESEND_API_KEY", "EMAIL_FROM"],
+};
+
+export function missingKeys(tool: string): string[] {
+  return (TOOL_KEYS[tool] ?? []).filter((k) => !process.env[k]?.trim());
+}

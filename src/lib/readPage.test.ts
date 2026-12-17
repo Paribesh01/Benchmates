@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { htmlToText, isPrivate, readPage } from "./readPage";
+import { feedToText, htmlToText, isPrivate, readPage } from "./readPage";
 
 test("private addresses are refused", async () => {
   for (const ip of ["127.0.0.1", "10.1.2.3", "192.168.1.1", "169.254.169.254", "::1", "fd00::1", "::ffff:127.0.0.1"])
@@ -18,4 +18,10 @@ test("html becomes readable text with headline links", () => {
     htmlToText(html, new URL("https://e.com/")),
     "Tom & Co\nHi\nthere\nA headline that is long enough to keep (https://e.com/news/1) Home",
   );
+});
+
+test("feeds become one line per story", () => {
+  const xml = `<rss><channel><title>Feed</title><item><title><![CDATA[Postgres 19 &amp; you]]></title><link>https://e.com/a</link>
+    <pubDate>Thu, 17 Dec 2026</pubDate><description>&lt;b&gt;What is new&lt;/b&gt;</description></item></channel></rss>`;
+  assert.equal(feedToText(xml), "- Postgres 19 & you | Thu, 17 Dec 2026 | https://e.com/a | What is new");
 });

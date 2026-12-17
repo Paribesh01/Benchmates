@@ -16,7 +16,6 @@ export function cleanBotInput(body: Record<string, unknown>) {
     : [];
   const allowed = gateable(tools, connections);
   const approval = Array.isArray(body.approval) ? (body.approval as string[]).filter((t) => allowed.includes(t)) : [];
-  const minutes = Number(body.checkin_minutes);
   return {
     name: str("name", 60),
     emoji: str("emoji", 8) || "🤖",
@@ -28,6 +27,5 @@ export function cleanBotInput(body: Record<string, unknown>) {
     connections,
     approval,
     template: str("template", 60) || null,
-    checkin_minutes: Number.isFinite(minutes) && minutes >= 5 ? Math.round(minutes) : null,
   };
 }

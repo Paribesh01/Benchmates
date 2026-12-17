@@ -20,7 +20,7 @@ export function isPrivate(ip: string): boolean {
 const refuse = () => new Error("that address is on a private network");
 
 const MAX_BYTES = 2_000_000;
-const MAX_CHARS = 12_000;
+const MAX_CHARS = 7_000; // about 2,000 tokens: small enough for free-tier rate limits
 
 function get(url: URL, signal: AbortSignal): Promise<{ status: number; location?: string; type: string; body: string }> {
   return new Promise((resolve, reject) => {
@@ -89,6 +89,24 @@ export function htmlToText(html: string, base: URL): string {
   return decode(text).replace(/[ \t\r\f\v]+/g, " ").replace(/ ?\n[ \n]*/g, "\n").trim();
 }
 
+/** RSS and Atom: one line per story instead of raw XML. */
+export function feedToText(xml: string): string {
+  const field = (item: string, tag: string) =>
+    decode(decode((new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, "i").exec(item)?.[1] ?? "").replace(/<!\[CDATA\[|\]\]>/g, "")))
+      .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  return [...xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)].slice(0, 25).map(([, , item]) => {
+    const link = field(item!, "link") || (/<link\b[^>]*href="([^"]+)"/i.exec(item!)?.[1] ?? "");
+    const about = field(item!, "description").slice(0, 140);
+    const title = field(item!, "title");
+    return [
+      `- ${title}`,
+      field(item!, "pubDate") || field(item!, "updated"),
+      link.length <= 200 ? link : "", // some feeds have huge redirect links
+      about.startsWith(title.slice(0, 40)) ? "" : about,
+    ].filter(Boolean).join(" | ");
+  }).join("\n");
+}
+
 export async function readPage(link: string, signal?: AbortSignal): Promise<{ url: string; title?: string; text: string; truncated?: boolean }> {
   if (!URL.canParse(link)) throw new Error("url must be a full link, like https://example.com/page");
   const timeout = AbortSignal.timeout(20_000);
@@ -103,7 +121,7 @@ export async function readPage(link: string, signal?: AbortSignal): Promise<{ ur
     if (res.status >= 400) throw new Error(`the site answered HTTP ${res.status}`);
     if (!/text|json|xml|^$/.test(res.type)) throw new Error(`not a readable page (${res.type})`);
     const html = /html/.test(res.type);
-    const text = html ? htmlToText(res.body, url) : res.body;
+    const text = html ? htmlToText(res.body, url) : /<(rss|feed|rdf:RDF)\b/.test(res.body.slice(0, 2000)) ? feedToText(res.body) : res.body;
     const title = html ? decode(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(res.body)?.[1]?.trim() ?? "") : "";
     return { url: url.href, ...(title && { title }), text: text.slice(0, MAX_CHARS), ...(text.length > MAX_CHARS && { truncated: true }) };
   }
